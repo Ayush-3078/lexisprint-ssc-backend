@@ -1,3 +1,227 @@
-from django.shortcuts import render
+from __future__ import annotations
 
-# Create your views here.
+from django.contrib.postgres.search import TrigramSimilarity
+from django.db.models import Case, F, Func, IntegerField, Prefetch, Q, TextField, Value, When
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from study.models import UserItemProgress
+from study.serializers import PyqTagSerializer
+from vocab.models import VocabItem
+
+
+def _serialize_user_progress(progress: UserItemProgress | None) -> dict | None:
+    if progress is None:
+        return None
+    return {
+        "is_bookmarked": progress.is_bookmarked,
+        "is_leech": progress.is_leech,
+        "state": progress.state,
+        "state_label": progress.get_state_display(),
+        "due": progress.due,
+        "last_review": progress.last_review,
+        "reps": progress.reps,
+        "lapses": progress.lapses,
+    }
+
+
+def _serialize_vocab_item(item: VocabItem) -> dict:
+    progress_list = getattr(item, "current_user_progress", [])
+    progress = progress_list[0] if progress_list else None
+    return {
+        "id": item.id,
+        "item_type": item.item_type,
+        "headword": item.headword,
+        "slug": item.slug,
+        "phonetic": item.phonetic,
+        "part_of_speech": item.part_of_speech,
+        "meaning": item.meaning,
+        "hindi_gloss": item.hindi_gloss,
+        "synonyms": item.synonyms,
+        "antonyms": item.antonyms,
+        "example_sentence": item.example_sentence,
+        "mnemonic": item.mnemonic,
+        "difficulty": item.difficulty,
+        "pyq_tags": PyqTagSerializer(item.pyq_tags.all(), many=True).data,
+        "user_progress": _serialize_user_progress(progress),
+    }
+
+
+def _parse_bool_param(raw: str | None, param_name: str) -> bool | None:
+    if raw is None or raw == "":
+        return None
+    low = raw.strip().lower()
+    if low in {"true", "1", "yes"}:
+        return True
+    if low in {"false", "0", "no"}:
+        return False
+    raise ValidationError({param_name: [f"{param_name} must be true or false."]})
+
+
+class VocabItemListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        try:
+            page = max(1, int(request.query_params.get("page", "1")))
+            page_size = max(1, min(50, int(request.query_params.get("page_size", "20"))))
+        except ValueError as exc:
+            raise ValidationError({"page": ["page and page_size must be integers."]}) from exc
+
+        q = request.query_params.get("q", "").strip()
+        item_type = request.query_params.get("type", "").strip().lower()
+        difficulty_raw = request.query_params.get("difficulty", "").strip()
+        bookmarked = _parse_bool_param(request.query_params.get("bookmarked"), "bookmarked")
+        leech = _parse_bool_param(request.query_params.get("leech"), "leech")
+        pyq = request.query_params.get("pyq", "").strip()
+
+        user_progress_prefetch = Prefetch(
+            "user_progress",
+            queryset=UserItemProgress.objects.filter(user=request.user),
+            to_attr="current_user_progress",
+        )
+
+        qs = (
+            VocabItem.objects.filter(is_active=True)
+            .prefetch_related("pyq_tags", user_progress_prefetch)
+        )
+
+        if item_type and item_type != "all":
+            if item_type not in set(VocabItem.ItemType.values):
+                raise ValidationError({"type": [f"Invalid item type '{item_type}'."]})
+            qs = qs.filter(item_type=item_type)
+
+        if difficulty_raw and difficulty_raw != "all":
+            try:
+                difficulty = int(difficulty_raw)
+            except ValueError as exc:
+                raise ValidationError({"difficulty": ["difficulty must be an integer 1-5."]}) from exc
+            if difficulty < 1 or difficulty > 5:
+                raise ValidationError({"difficulty": ["difficulty must be between 1 and 5."]})
+            qs = qs.filter(difficulty=difficulty)
+
+        if bookmarked is True:
+            qs = qs.filter(user_progress__user=request.user, user_progress__is_bookmarked=True)
+        elif bookmarked is False:
+            qs = qs.exclude(user_progress__user=request.user, user_progress__is_bookmarked=True)
+
+        if leech is True:
+            qs = qs.filter(user_progress__user=request.user, user_progress__is_leech=True)
+        elif leech is False:
+            qs = qs.exclude(user_progress__user=request.user, user_progress__is_leech=True)
+
+        if pyq:
+            if pyq.isdigit():
+                qs = qs.filter(pyq_tags__year=int(pyq)).distinct()
+            else:
+                qs = qs.filter(
+                    Q(pyq_tags__exam__icontains=pyq)
+                    | Q(pyq_tags__tier__icontains=pyq)
+                    | Q(pyq_tags__shift__icontains=pyq)
+                ).distinct()
+
+        if q:
+            qs = qs.annotate(
+                synonyms_text=Func(
+                    F("synonyms"),
+                    Value(" "),
+                    function="array_to_string",
+                    output_field=TextField(),
+                ),
+                antonyms_text=Func(
+                    F("antonyms"),
+                    Value(" "),
+                    function="array_to_string",
+                    output_field=TextField(),
+                ),
+                headword_sim=TrigramSimilarity("headword", q),
+                meaning_sim=TrigramSimilarity("meaning", q),
+            )
+
+            match_q = (
+                Q(headword__icontains=q)
+                | Q(meaning__icontains=q)
+                | Q(hindi_gloss__icontains=q)
+                | Q(synonyms_text__icontains=q)
+                | Q(antonyms_text__icontains=q)
+            )
+            if len(q) >= 3:
+                match_q = match_q | Q(headword_sim__gte=0.18) | Q(meaning_sim__gte=0.15)
+
+            qs = qs.filter(match_q).annotate(
+                rank_tier=Case(
+                    When(headword__iexact=q, then=Value(0)),
+                    When(headword__istartswith=q, then=Value(1)),
+                    When(
+                        Q(headword__icontains=q)
+                        | Q(hindi_gloss__icontains=q)
+                        | Q(synonyms_text__icontains=q)
+                        | Q(antonyms_text__icontains=q),
+                        then=Value(2),
+                    ),
+                    default=Value(3),
+                    output_field=IntegerField(),
+                )
+            ).order_by("rank_tier", "-headword_sim", "-meaning_sim", "headword")
+        else:
+            qs = qs.order_by("headword", "id")
+
+        total = qs.count()
+        offset = (page - 1) * page_size
+        items = list(qs[offset : offset + page_size])
+
+        return Response(
+            {
+                "count": total,
+                "page": page,
+                "page_size": page_size,
+                "results": [_serialize_vocab_item(it) for it in items],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class VocabItemDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request, item_id: int) -> Response:
+        user_progress_prefetch = Prefetch(
+            "user_progress",
+            queryset=UserItemProgress.objects.filter(user=request.user),
+            to_attr="current_user_progress",
+        )
+        item = get_object_or_404(
+            VocabItem.objects.filter(is_active=True).prefetch_related(
+                "pyq_tags", user_progress_prefetch
+            ),
+            pk=item_id,
+        )
+
+        # Related items sharing any synonym or antonym term
+        terms = list({*(item.synonyms or []), *(item.antonyms or [])})
+        related_data = []
+        if terms:
+            related_qs = (
+                VocabItem.objects.filter(is_active=True)
+                .exclude(pk=item.id)
+                .filter(Q(synonyms__overlap=terms) | Q(antonyms__overlap=terms))
+                .order_by("headword")[:8]
+            )
+            related_data = [
+                {
+                    "id": rel.id,
+                    "item_type": rel.item_type,
+                    "headword": rel.headword,
+                    "meaning": rel.meaning,
+                }
+                for rel in related_qs
+            ]
+
+        payload = _serialize_vocab_item(item)
+        payload["related_items"] = related_data
+        return Response(payload, status=status.HTTP_200_OK)

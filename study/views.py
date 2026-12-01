@@ -6,6 +6,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from study.models import UserItemProgress
 from study.serializers import PyqTagSerializer, ReviewSubmitSerializer
 from study.services.fsrs_service import (
     build_queue,
@@ -28,7 +29,11 @@ class StudyQueueView(APIView):
         if limit < 1 or limit > 100:
             raise ValidationError({"limit": ["limit must be between 1 and 100."]})
 
-        queue = build_queue(request.user, limit=limit)
+        raw_mode = request.query_params.get("mode", "").strip().lower() or None
+        if raw_mode is not None and raw_mode not in {"leech", "bookmarked"}:
+            raise ValidationError({"mode": ["mode must be 'leech' or 'bookmarked'."]})
+
+        queue = build_queue(request.user, limit=limit, mode=raw_mode)
 
         serialized_cards = []
         for qc in queue.cards:
@@ -102,3 +107,36 @@ class StudySummaryView(APIView):
     def get(self, request: Request) -> Response:
         summary = get_study_summary(request.user)
         return Response(summary, status=status.HTTP_200_OK)
+
+
+class StudyLeechListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        rows = (
+            UserItemProgress.objects.filter(
+                user=request.user,
+                is_leech=True,
+                item__is_active=True,
+            )
+            .select_related("item")
+            .order_by("-lapses", "due", "id")
+        )
+        results = [
+            {
+                "item_id": row.item.id,
+                "item_type": row.item.item_type,
+                "headword": row.item.headword,
+                "meaning": row.item.meaning,
+                "hindi_gloss": row.item.hindi_gloss,
+                "lapses": row.lapses,
+                "reps": row.reps,
+                "state": row.state,
+                "state_label": row.get_state_display(),
+                "due": row.due,
+                "last_review": row.last_review,
+                "is_bookmarked": row.is_bookmarked,
+            }
+            for row in rows
+        ]
+        return Response({"count": len(results), "results": results}, status=status.HTTP_200_OK)

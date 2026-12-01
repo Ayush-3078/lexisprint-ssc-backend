@@ -263,11 +263,43 @@ def build_queue(
     *,
     now: datetime | None = None,
     limit: int = 50,
+    mode: str | None = None,
 ) -> StudyQueueResult:
-    """Build interleaved daily queue: overdue due cards first, then capped new cards."""
+    """Build interleaved daily queue (normal, leech rehab, or bookmarked)."""
     now_utc = _ensure_utc(now)
     pref = _get_user_preference(user)
     capped_limit = max(1, min(100, int(limit)))
+
+    if mode in {"leech", "bookmarked"}:
+        filter_kwargs = {"is_leech": True} if mode == "leech" else {"is_bookmarked": True}
+        rows = list(
+            UserItemProgress.objects.filter(
+                user=user,
+                item__is_active=True,
+                **filter_kwargs,
+            )
+            .select_related("item")
+            .prefetch_related("item__pyq_tags")
+            .order_by("-lapses", "due", "id")[:capped_limit]
+        )
+        cards = _interleave_cards(
+            [
+                QueueCard(
+                    item=row.item,
+                    is_bookmarked=row.is_bookmarked,
+                    is_new=(row.last_review is None),
+                )
+                for row in rows
+            ]
+        )
+        due_count = sum(1 for c in cards if not c.is_new)
+        new_count = sum(1 for c in cards if c.is_new)
+        return StudyQueueResult(
+            due_count=due_count,
+            new_remaining_today=_new_remaining_today(user, pref, now_utc),
+            new_count=new_count,
+            cards=cards,
+        )
 
     due_qs = (
         UserItemProgress.objects.filter(
