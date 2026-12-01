@@ -18,7 +18,8 @@ def register_user(request, *, email: str, password: str, name: str = "") -> User
     if User.objects.filter(email__iexact=normalized_email).exists():
         raise ValidationError({"email": ["An account with this email is already registered."]})
 
-    candidate = User(email=normalized_email, name=name.strip())
+    clean_name = name.strip()
+    candidate = User(email=normalized_email, name=clean_name, display_name=clean_name)
     try:
         validate_password(password, user=candidate)
     except DjangoValidationError as exc:
@@ -27,7 +28,8 @@ def register_user(request, *, email: str, password: str, name: str = "") -> User
     user = User.objects.create_user(
         email=normalized_email,
         password=password,
-        name=name.strip(),
+        name=clean_name,
+        display_name=clean_name,
     )
     UserPreference.objects.get_or_create(user=user)
     login(request, user)

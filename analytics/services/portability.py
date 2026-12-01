@@ -169,6 +169,7 @@ def export_user_data(user: User) -> dict[str, Any]:
             "daily_new_limit": pref.daily_new_limit,
             "daily_review_limit": pref.daily_review_limit,
             "desired_retention": pref.desired_retention,
+            "daily_goal_xp": pref.daily_goal_xp,
             "dark_mode": pref.dark_mode,
             "onboarding_completed": pref.onboarding_completed,
         },

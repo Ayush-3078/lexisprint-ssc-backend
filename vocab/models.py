@@ -25,6 +25,7 @@ class VocabItem(models.Model):
     phonetic = models.CharField(max_length=120, blank=True, default="")
     part_of_speech = models.CharField(max_length=40, blank=True, default="")
     meaning = models.TextField()
+    simple_explanation = models.TextField(blank=True, default="")
     hindi_gloss = models.CharField(max_length=255, blank=True, default="")
     synonyms = ArrayField(
         models.CharField(max_length=120),
@@ -37,7 +38,14 @@ class VocabItem(models.Model):
         default=list,
     )
     example_sentence = models.TextField(blank=True, default="")
+    example_sentences = ArrayField(
+        models.TextField(),
+        blank=True,
+        default=list,
+    )
     mnemonic = models.TextField(blank=True, default="")
+    usage_note = models.TextField(blank=True, default="")
+    emoji = models.CharField(max_length=16, blank=True, default="")
     trap_notes = models.JSONField(blank=True, default=dict)
     difficulty = models.PositiveSmallIntegerField(
         default=2,
@@ -69,6 +77,10 @@ class VocabItem(models.Model):
                 condition=Q(difficulty__gte=1, difficulty__lte=5),
                 name="chk_vocab_difficulty_1_5",
             ),
+            models.CheckConstraint(
+                condition=Q(example_sentences__len__lte=4),
+                name="chk_vocab_example_sentences_max_4",
+            ),
         ]
         ordering = ["headword"]
 
@@ -81,6 +93,12 @@ class VocabItem(models.Model):
             raise ValidationError(
                 {"antonyms": f"Terms cannot appear in both synonyms and antonyms: {sorted(overlap)}"}
             )
+        if self.example_sentences and len(self.example_sentences) > 4:
+            raise ValidationError(
+                {"example_sentences": "At most 4 example sentences are allowed."}
+            )
+        if self.emoji and len(self.emoji.strip()) > 4:
+            raise ValidationError({"emoji": "Emoji cue must be at most 4 characters."})
 
     def __str__(self) -> str:
         return f"{self.headword} ({self.item_type})"

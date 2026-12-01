@@ -50,10 +50,12 @@ class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True, max_length=254)
     name = models.CharField(max_length=150, blank=True, default="")
+    display_name = models.CharField(max_length=150, blank=True, default="")
 
     current_streak = models.PositiveIntegerField(default=0)
     longest_streak = models.PositiveIntegerField(default=0)
     last_study_date = models.DateField(null=True, blank=True)
+    xp_total = models.PositiveIntegerField(default=0)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS: list[str] = []
@@ -71,6 +73,13 @@ class User(AbstractUser):
     def save(self, *args, **kwargs) -> None:
         self.email = UserManager.normalize_email(self.email)
         super().save(*args, **kwargs)
+
+    def get_display_name(self) -> str:
+        if self.display_name and self.display_name.strip():
+            return self.display_name.strip()
+        if self.name and self.name.strip():
+            return self.name.strip()
+        return self.email.split("@")[0] if self.email else "Learner"
 
     def __str__(self) -> str:
         return self.email
@@ -106,6 +115,10 @@ class UserPreference(models.Model):
         default=0.90,
         validators=[MinValueValidator(0.80), MaxValueValidator(0.97)],
     )
+    daily_goal_xp = models.PositiveSmallIntegerField(
+        default=50,
+        validators=[MinValueValidator(20), MaxValueValidator(200)],
+    )
     dark_mode = models.BooleanField(default=True)
     onboarding_completed = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -120,6 +133,10 @@ class UserPreference(models.Model):
             models.CheckConstraint(
                 condition=Q(desired_retention__gte=0.80, desired_retention__lte=0.97),
                 name="chk_pref_desired_retention_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(daily_goal_xp__gte=20, daily_goal_xp__lte=200),
+                name="chk_pref_daily_goal_xp_20_200",
             ),
         ]
 

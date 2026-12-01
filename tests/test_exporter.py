@@ -11,11 +11,22 @@ from vocab.models import VocabItem
 class TestExportVocabCommand:
     def test_export_then_import_roundtrip_into_empty_db(self, tmp_path: Path):
         sample_path = Path(__file__).resolve().parent.parent / "data" / "curated" / "sample_20.json"
+        ows_path = Path(__file__).resolve().parent.parent / "data" / "curated" / "sample_ows_6.json"
         call_command("import_vocab", str(sample_path))
-        assert VocabItem.objects.count() == 20
+        call_command("import_vocab", str(ows_path))
+        assert VocabItem.objects.count() == 26
 
-        # Add PYQ tag to verify tags also round-trip cleanly
+        # Add PYQ tag and rich content fields to verify full round-trip
         obdurate = VocabItem.objects.get(slug="obdurate-synonym")
+        obdurate.simple_explanation = "Refusing to bend even when others ask nicely."
+        obdurate.usage_note = "Commonly paired with officials or attitudes."
+        obdurate.emoji = "🪨"
+        obdurate.example_sentences = [
+            "The obdurate manager refused to budge.",
+            "Obdurate resistance delayed the plan.",
+        ]
+        obdurate.example_sentence = obdurate.example_sentences[0]
+        obdurate.save()
         obdurate.pyq_tags.create(
             exam="SSC CGL",
             year=2023,
@@ -27,46 +38,40 @@ class TestExportVocabCommand:
         export_path = tmp_path / "exported.json"
         call_command("export_vocab", str(export_path))
         exported_data = json.loads(export_path.read_text(encoding="utf-8"))
-        assert len(exported_data["items"]) == 20
+        assert len(exported_data["items"]) == 26
 
-        snapshot_before = [
-            (
-                it.slug,
-                it.item_type,
-                it.headword,
-                it.meaning,
-                it.hindi_gloss,
-                list(it.synonyms),
-                list(it.antonyms),
-                it.example_sentence,
-                it.mnemonic,
-                it.difficulty,
-                [(t.exam, t.year, t.tier, t.shift, t.asked_as) for t in it.pyq_tags.all().order_by("year", "tier")],
-            )
-            for it in VocabItem.objects.prefetch_related("pyq_tags").order_by("slug")
-        ]
+        def _snap():
+            return [
+                (
+                    it.slug,
+                    it.item_type,
+                    it.headword,
+                    it.part_of_speech,
+                    it.meaning,
+                    it.simple_explanation,
+                    it.hindi_gloss,
+                    list(it.synonyms),
+                    list(it.antonyms),
+                    it.example_sentence,
+                    list(it.example_sentences),
+                    it.mnemonic,
+                    it.usage_note,
+                    it.emoji,
+                    it.difficulty,
+                    it.frequency_score,
+                    [
+                        (t.exam, t.year, t.tier, t.shift, t.asked_as)
+                        for t in it.pyq_tags.all().order_by("year", "tier")
+                    ],
+                )
+                for it in VocabItem.objects.prefetch_related("pyq_tags").order_by("slug")
+            ]
 
-        # Clear table (simulate empty DB) and re-import exported JSON
+        snapshot_before = _snap()
+
         VocabItem.objects.all().delete()
         assert VocabItem.objects.count() == 0
 
         call_command("import_vocab", str(export_path))
-        assert VocabItem.objects.count() == 20
-
-        snapshot_after = [
-            (
-                it.slug,
-                it.item_type,
-                it.headword,
-                it.meaning,
-                it.hindi_gloss,
-                list(it.synonyms),
-                list(it.antonyms),
-                it.example_sentence,
-                it.mnemonic,
-                it.difficulty,
-                [(t.exam, t.year, t.tier, t.shift, t.asked_as) for t in it.pyq_tags.all().order_by("year", "tier")],
-            )
-            for it in VocabItem.objects.prefetch_related("pyq_tags").order_by("slug")
-        ]
-        assert snapshot_after == snapshot_before
+        assert VocabItem.objects.count() == 26
+        assert _snap() == snapshot_before

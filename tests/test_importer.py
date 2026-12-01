@@ -113,7 +113,7 @@ class TestImportVocabCommand:
                 "meaning": "Legally or logically sound.",
                 "synonyms": ["sound"],
                 "antonyms": ["invalid"],
-                "example_sentence": "That is a valid argument.",
+                "example_sentence": "ValidWord is a sound argument.",
                 "difficulty": 2,
             },
         ]
@@ -152,3 +152,79 @@ class TestImportVocabCommand:
         item = VocabItem.objects.get(slug="audacious-antonym")
         assert item.synonyms == ["daring", "bold"]
         assert item.pyq_tags.count() == 1
+
+    def test_rich_content_validation_inflections_emoji_and_idiom_warning(self, tmp_path):
+        items = [
+            {
+                "item_type": "synonym",
+                "headword": "Emit",
+                "meaning": "Produce and discharge gas or light.",
+                "simple_explanation": "Send out light or gas into the air.",
+                "synonyms": ["release"],
+                "antonyms": ["absorb"],
+                "example_sentences": [
+                    "Factories stopped emitting dark smoke.",
+                    "Lamps emit soft light.",
+                ],
+                "usage_note": "Often used for gases and signals.",
+                "emoji": "💡",
+                "difficulty": 2,
+            },
+            {
+                "item_type": "idiom",
+                "headword": "Break the ice",
+                "meaning": "Ease tension at the start of a meeting.",
+                "example_sentences": ["Her warm smile broke the ice at once."],
+                "difficulty": 1,
+            },
+            {
+                "item_type": "ows",
+                "headword": "Bibliophile",
+                "meaning": "A person who loves or collects books.",
+                "example_sentences": ["The bibliophile visited every bookshop."],
+                "emoji": "📚",
+                "difficulty": 2,
+            },
+            {
+                "item_type": "synonym",
+                "headword": "Lucid",
+                "meaning": "Clear and easy to understand.",
+                "example_sentences": ["This sentence omits the target word entirely."],
+                "difficulty": 1,
+            },
+            {
+                "item_type": "synonym",
+                "headword": "Calm",
+                "meaning": "Peaceful and quiet.",
+                "example_sentences": ["Stay calm."],
+                "emoji": "12345",
+                "difficulty": 1,
+            },
+            {
+                "item_type": "synonym",
+                "headword": "Brief",
+                "meaning": "Short in duration.",
+                "example_sentences": [
+                    "Brief one.",
+                    "Brief two.",
+                    "Brief three.",
+                    "Brief four.",
+                    "Brief five.",
+                ],
+                "difficulty": 1,
+            },
+        ]
+        path = tmp_path / "rich.json"
+        path.write_text(json.dumps(items), encoding="utf-8")
+
+        out = StringIO()
+        err = StringIO()
+        call_command("import_vocab", str(path), stdout=out, stderr=err)
+        # Emit (inflected), Break the ice (idiom warn only), Bibliophile (ows) succeed -> 3 created, 3 rejected
+        assert "[IMPORT] created=3 updated=0 unchanged=0 rejected=3" in out.getvalue()
+        assert "WARN" in err.getvalue()
+        emit_obj = VocabItem.objects.get(slug="emit-synonym")
+        assert emit_obj.example_sentence == "Factories stopped emitting dark smoke."
+        assert len(emit_obj.example_sentences) == 2
+        assert emit_obj.emoji == "💡"
+        assert VocabItem.objects.filter(slug="bibliophile-ows").exists()

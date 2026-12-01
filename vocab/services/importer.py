@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,7 @@ class ImportReport:
     unchanged: int = 0
     rejected: int = 0
     errors: list[RowError] = field(default_factory=list)
+    warnings: list[RowError] = field(default_factory=list)
     dry_run: bool = False
     aborted: bool = False
 
@@ -43,6 +45,53 @@ def _clean_text(value: Any) -> str:
     if value is None:
         return ""
     return str(value).strip()
+
+
+def sentence_contains_headword(sentence: str, headword: str) -> bool:
+    """Check whether `sentence` contains `headword` (case-insensitive, simple inflections)."""
+    s_low = sentence.strip().lower()
+    hw = headword.strip().lower()
+    if not s_low or not hw:
+        return False
+
+    if " " in hw or "-" in hw:
+        if hw in s_low:
+            return True
+        tokens = re.findall(r"[a-z0-9]+", hw)
+        return bool(tokens) and all(re.search(rf"\b{re.escape(t)}(?:s|es|ed|ing)?\b", s_low) for t in tokens)
+
+    patterns = [rf"\b{re.escape(hw)}(?:s|es|ed|d|ing|er|est|ly|ness)?\b"]
+    if hw.endswith("e") and len(hw) > 2:
+        patterns.append(rf"\b{re.escape(hw[:-1])}(?:ing|ed|es|er|est)\b")
+    if hw.endswith("y") and len(hw) > 2:
+        patterns.append(rf"\b{re.escape(hw[:-1])}(?:ies|ied|ier|iest|ily)\b")
+    if len(hw) >= 3 and hw[-1] not in "aeiouwxy":
+        patterns.append(rf"\b{re.escape(hw)}{re.escape(hw[-1])}(?:ed|ing|er|est)\b")
+
+    return any(re.search(p, s_low) for p in patterns)
+
+
+def _parse_sentences_list(raw: Any, *, is_csv: bool) -> list[str]:
+    if raw is None or raw == "":
+        return []
+    if is_csv:
+        if not isinstance(raw, str):
+            raise ValueError("example_sentences must be a string in CSV.")
+        entries = [part.strip() for part in raw.split("|") if part.strip()]
+    else:
+        if not isinstance(raw, list):
+            raise ValueError("example_sentences must be a list.")
+        entries = []
+        for entry in raw:
+            if not isinstance(entry, str):
+                raise ValueError("example_sentences must contain strings only.")
+            cleaned = entry.strip()
+            if not cleaned:
+                raise ValueError("example_sentences cannot contain empty strings.")
+            entries.append(cleaned)
+    if len(entries) > 4:
+        raise ValueError("example_sentences can contain at most 4 entries.")
+    return entries
 
 
 def _parse_term_list(raw: Any, field_name: str, *, is_csv: bool) -> list[str]:
@@ -123,7 +172,9 @@ def _parse_pyq_tags(raw: Any, *, is_csv: bool) -> list[dict[str, Any]]:
     return parsed
 
 
-def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
+def _validate_record(
+    raw: dict[str, Any], *, is_csv: bool
+) -> tuple[dict[str, Any], list[str]]:
     if not isinstance(raw, dict):
         raise ValueError("Record must be an object.")
 
@@ -146,8 +197,23 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
         raise ValueError(f"meaning must be at least {MIN_MEANING_LENGTH} characters.")
 
     example_sentence = _clean_text(raw.get("example_sentence"))
-    if not example_sentence:
-        raise ValueError("Missing required field 'example_sentence'.")
+    example_sentences = _parse_sentences_list(raw.get("example_sentences"), is_csv=is_csv)
+    if example_sentences:
+        example_sentence = example_sentences[0]
+    elif example_sentence:
+        example_sentences = [example_sentence]
+
+    warnings: list[str] = []
+    for sent in example_sentences:
+        if not sentence_contains_headword(sent, headword):
+            if item_type == VocabItem.ItemType.IDIOM:
+                warnings.append(
+                    f"Idiom example sentence does not literally match '{headword}': {sent!r}"
+                )
+            else:
+                raise ValueError(
+                    f"Example sentence must contain headword '{headword}': {sent!r}"
+                )
 
     raw_diff = raw.get("difficulty")
     if raw_diff is None or raw_diff == "":
@@ -159,8 +225,13 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
     if not (1 <= difficulty <= 5):
         raise ValueError(f"difficulty must be between 1 and 5 (got {difficulty}).")
 
+    simple_explanation = _clean_text(raw.get("simple_explanation"))
     hindi_gloss = _clean_text(raw.get("hindi_gloss"))
     mnemonic = _clean_text(raw.get("mnemonic"))
+    usage_note = _clean_text(raw.get("usage_note"))
+    emoji = _clean_text(raw.get("emoji"))
+    if len(emoji) > 4:
+        raise ValueError(f"emoji must be at most 4 characters (got {len(emoji)}).")
     phonetic = _clean_text(raw.get("phonetic"))[:120]
     part_of_speech = _clean_text(raw.get("part_of_speech"))[:40]
 
@@ -195,22 +266,29 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
 
     pyq_tags = _parse_pyq_tags(raw.get("pyq_tags"), is_csv=is_csv)
 
-    return {
-        "slug": slug,
-        "item_type": item_type,
-        "headword": headword,
-        "phonetic": phonetic,
-        "part_of_speech": part_of_speech,
-        "meaning": meaning,
-        "hindi_gloss": hindi_gloss,
-        "synonyms": synonyms,
-        "antonyms": antonyms,
-        "example_sentence": example_sentence,
-        "mnemonic": mnemonic,
-        "difficulty": difficulty,
-        "frequency_score": frequency_score,
-        "pyq_tags": pyq_tags,
-    }
+    return (
+        {
+            "slug": slug,
+            "item_type": item_type,
+            "headword": headword,
+            "phonetic": phonetic,
+            "part_of_speech": part_of_speech,
+            "meaning": meaning,
+            "simple_explanation": simple_explanation,
+            "hindi_gloss": hindi_gloss,
+            "synonyms": synonyms,
+            "antonyms": antonyms,
+            "example_sentence": example_sentence,
+            "example_sentences": example_sentences,
+            "mnemonic": mnemonic,
+            "usage_note": usage_note,
+            "emoji": emoji,
+            "difficulty": difficulty,
+            "frequency_score": frequency_score,
+            "pyq_tags": pyq_tags,
+        },
+        warnings,
+    )
 
 
 def load_raw_records(path: Path, fmt: str | None = None) -> tuple[list[dict[str, Any]], bool]:
@@ -287,10 +365,12 @@ def import_vocab_file(
     for idx, raw in enumerate(records, start=1):
         headword_hint = _clean_text(raw.get("headword")) if isinstance(raw, dict) else ""
         try:
-            cleaned = _validate_record(raw, is_csv=is_csv)
+            cleaned, row_warnings = _validate_record(raw, is_csv=is_csv)
             if cleaned["slug"] in seen_slugs:
                 raise ValueError(f"Duplicate slug '{cleaned['slug']}' within input file.")
             seen_slugs.add(cleaned["slug"])
+            for w in row_warnings:
+                report.warnings.append(RowError(row=idx, reason=w, headword=headword_hint))
             validated_rows.append((idx, cleaned))
         except ValueError as exc:
             report.rejected += 1

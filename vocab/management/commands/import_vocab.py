@@ -47,6 +47,10 @@ class Command(BaseCommand):
             f"unchanged={report.unchanged} rejected={report.rejected}"
         )
 
+        for w in report.warnings:
+            hint = f" ({w.headword})" if w.headword else ""
+            self.stderr.write(f"  WARN Row {w.row}{hint}: {w.reason}")
+
         for err in report.errors:
             hint = f" ({err.headword})" if err.headword else ""
             self.stderr.write(f"  Row {err.row}{hint}: {err.reason}")

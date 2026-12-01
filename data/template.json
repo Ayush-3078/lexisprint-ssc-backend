@@ -4,13 +4,21 @@
     {
       "item_type": "synonym",
       "headword": "Ephemeral",
+      "part_of_speech": "adjective",
       "meaning": "Lasting for a very short period of time.",
+      "simple_explanation": "Used for things that appear briefly and fade away fast, like morning dew or viral trends.",
       "hindi_gloss": "क्षणभंगुर",
       "synonyms": ["transient", "fleeting", "evanescent"],
       "antonyms": ["permanent", "perpetual", "enduring"],
-      "example_sentence": "Fame on social media is often ephemeral.",
+      "example_sentences": [
+        "Fame on social media is often ephemeral.",
+        "Cherry blossoms are loved precisely because their bloom is ephemeral."
+      ],
       "mnemonic": "E-PHEM-eral -> fades away like a faint whisper.",
+      "usage_note": "Often contrasted with 'perpetual' or 'eternal' in SSC antonym sets.",
+      "emoji": "⏳",
       "difficulty": 2,
+      "frequency_score": 85,
       "pyq_tags": [
         {
           "exam": "SSC CGL",
@@ -21,15 +29,40 @@
       ]
     },
     {
+      "item_type": "ows",
+      "headword": "Bibliophile",
+      "part_of_speech": "noun",
+      "meaning": "A person who loves or collects books.",
+      "simple_explanation": "Someone who genuinely enjoys reading, owning, and caring for books.",
+      "hindi_gloss": "पुस्तक प्रेमी",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "A true bibliophile never minds spending a rainy afternoon in a bookshop."
+      ],
+      "mnemonic": "BIBLIO (book) + PHILE (lover) -> book lover.",
+      "usage_note": "Distinguish from 'bibliophobe' (fear/hatred of books).",
+      "emoji": "📚",
+      "difficulty": 2,
+      "frequency_score": 88,
+      "pyq_tags": []
+    },
+    {
       "item_type": "idiom",
       "headword": "Spill the beans",
       "meaning": "To reveal secret or confidential information unintentionally or prematurely.",
+      "simple_explanation": "To accidentally let a secret slip out before it was meant to be shared.",
       "hindi_gloss": "राज़ खोल देना",
       "synonyms": [],
       "antonyms": [],
-      "example_sentence": "Please do not spill the beans about the surprise farewell party.",
+      "example_sentences": [
+        "Please do not spill the beans about the surprise farewell party."
+      ],
       "mnemonic": "Ancient voting used colored beans in a jar; spilling them exposed the secret.",
+      "usage_note": "Informal idiom; common in sentence-improvement and idiom MCQ questions.",
+      "emoji": "🫘",
       "difficulty": 1,
+      "frequency_score": 80,
       "pyq_tags": []
     }
   ]

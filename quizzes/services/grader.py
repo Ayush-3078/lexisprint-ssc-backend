@@ -12,6 +12,7 @@ from accounts.models import User
 from quizzes.models import QuizPreset, QuizQuestion, QuizSession
 from quizzes.services.generator import QUIZ_SUPPORTED_TYPES, generate_questions
 from study.models import UserItemProgress
+from study.services.streak import record_study_activity
 from study.services.weakness import get_weak_item_ids
 from vocab.models import VocabItem
 
@@ -193,6 +194,9 @@ def _grade_and_finalize(
         ).update(due=now)
     locked.requeued_count = requeued
     locked.save()
+
+    locked_user = User.objects.select_for_update().get(pk=locked.user_id)
+    record_study_activity(locked_user, now)
     return locked
 
 

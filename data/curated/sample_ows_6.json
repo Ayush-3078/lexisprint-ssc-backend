@@ -1,0 +1,125 @@
+{
+  "_note": "TEST FIXTURES ONLY — 6 One-Word Substitution (ows) sample entries for testing Practice Arena & importer. pyq_tags intentionally empty.",
+  "items": [
+    {
+      "item_type": "ows",
+      "headword": "Bibliophile",
+      "part_of_speech": "noun",
+      "meaning": "A person who loves or collects books.",
+      "simple_explanation": "Someone who is deeply fond of reading, buying, or collecting books.",
+      "hindi_gloss": "पुस्तक प्रेमी",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "The bibliophile spent her entire weekend browsing dusty second-hand bookshops.",
+        "Every shelf in the bibliophile's apartment overflowed with classic novels."
+      ],
+      "mnemonic": "BIBLIO (book, like bibliography) + PHILE (lover).",
+      "usage_note": "Frequently paired as a distractor with bibliophobe or philatelist.",
+      "emoji": "📚",
+      "difficulty": 2,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Misanthrope",
+      "part_of_speech": "noun",
+      "meaning": "A person who dislikes humankind and avoids human society.",
+      "simple_explanation": "Someone who distrusts people in general and prefers staying away from crowds.",
+      "hindi_gloss": "मानवद्वेषी",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Living alone in the hills, the old misanthrope rarely welcomed visitors.",
+        "He sounded like a bitter misanthrope whenever neighbourhood events came up."
+      ],
+      "mnemonic": "MIS (hate) + ANTHROP (mankind) -> hater of humankind.",
+      "usage_note": "Contrast carefully with 'philanthropist' (lover of mankind) and 'misogynist' (hater of women).",
+      "emoji": "🙅",
+      "difficulty": 3,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Panacea",
+      "part_of_speech": "noun",
+      "meaning": "A solution or remedy for all difficulties or diseases.",
+      "simple_explanation": "A magical cure-all claimed to fix every kind of problem at once.",
+      "hindi_gloss": "रामबाण औषधि",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "No single policy can act as a panacea for complex economic challenges.",
+        "Exercise helps health, though it is not a panacea for poor sleep."
+      ],
+      "mnemonic": "PAN (all) + ACEA (cure) -> cure for all ills.",
+      "usage_note": "Often used in negative sentences ('not a panacea for...').",
+      "emoji": "💊",
+      "difficulty": 3,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Polyglot",
+      "part_of_speech": "noun / adjective",
+      "meaning": "A person who knows and is able to use several languages.",
+      "simple_explanation": "Someone fluent in multiple languages.",
+      "hindi_gloss": "बहुभाषी",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Working at the embassy suited the polyglot, who spoke five languages fluently.",
+        "Mumbai's polyglot markets switch effortlessly between Hindi, Marathi, and English."
+      ],
+      "mnemonic": "POLY (many) + GLOT (tongue/language).",
+      "usage_note": "Compare with 'bilingual' (two languages) and 'linguist' (one who studies language).",
+      "emoji": "🗣️",
+      "difficulty": 2,
+      "frequency_score": 86,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Omnipotent",
+      "part_of_speech": "adjective",
+      "meaning": "Having unlimited power; able to do anything.",
+      "simple_explanation": "Describes someone or something with total, limitless power.",
+      "hindi_gloss": "सर्वशक्तिमान",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Constitutional checks ensure no branch of government becomes omnipotent.",
+        "Ancient myths often portrayed thunder deities as omnipotent rulers."
+      ],
+      "mnemonic": "OMNI (all) + POTENT (powerful) -> all-powerful.",
+      "usage_note": "Distinguish from 'omniscient' (all-knowing) and 'omnipresent' (present everywhere).",
+      "emoji": "⚡",
+      "difficulty": 2,
+      "frequency_score": 88,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Altruist",
+      "part_of_speech": "noun",
+      "meaning": "A person unselfishly concerned for or devoted to the welfare of others.",
+      "simple_explanation": "Someone who helps other people out of genuine kindness without expecting rewards.",
+      "hindi_gloss": "परोपकारी",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "The quiet altruist funded village school libraries without seeking publicity.",
+        "Even skeptics admired how the altruist stepped in during the flood."
+      ],
+      "mnemonic": "ALTRU (other, like alter) -> puts others first.",
+      "usage_note": "Opposite of 'egoist' (self-centred person).",
+      "emoji": "🤝",
+      "difficulty": 2,
+      "frequency_score": 85,
+      "pyq_tags": []
+    }
+  ]
+}
