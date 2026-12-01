@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+from django.contrib.postgres.fields import ArrayField
+from django.contrib.postgres.indexes import GinIndex
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Q
+
+
+class VocabItem(models.Model):
+    """Core vocabulary or idiom entry aligned to SSC CGL exam patterns."""
+
+    class ItemType(models.TextChoices):
+        SYNONYM = "synonym", "Synonym"
+        ANTONYM = "antonym", "Antonym"
+        IDIOM = "idiom", "Idiom & Phrase"
+        OWS = "ows", "One-Word Substitution"
+        CONFUSED = "confused", "Commonly Confused"
+        SPELLING = "spelling", "Spelling"
+
+    item_type = models.CharField(max_length=20, choices=ItemType.choices)
+    headword = models.CharField(max_length=255)
+    slug = models.SlugField(max_length=255, unique=True)
+    phonetic = models.CharField(max_length=120, blank=True, default="")
+    part_of_speech = models.CharField(max_length=40, blank=True, default="")
+    meaning = models.TextField()
+    hindi_gloss = models.CharField(max_length=255, blank=True, default="")
+    synonyms = ArrayField(
+        models.CharField(max_length=120),
+        blank=True,
+        default=list,
+    )
+    antonyms = ArrayField(
+        models.CharField(max_length=120),
+        blank=True,
+        default=list,
+    )
+    example_sentence = models.TextField(blank=True, default="")
+    mnemonic = models.TextField(blank=True, default="")
+    trap_notes = models.JSONField(blank=True, default=dict)
+    difficulty = models.PositiveSmallIntegerField(
+        default=2,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    frequency_score = models.PositiveIntegerField(default=50)
+    cluster_slug = models.SlugField(max_length=120, blank=True, default="")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            GinIndex(
+                fields=["headword"],
+                name="idx_vocab_headword_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["meaning"],
+                name="idx_vocab_meaning_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+            models.Index(fields=["item_type"], name="idx_vocab_item_type"),
+            models.Index(fields=["difficulty"], name="idx_vocab_difficulty"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(difficulty__gte=1, difficulty__lte=5),
+                name="chk_vocab_difficulty_1_5",
+            ),
+        ]
+        ordering = ["headword"]
+
+    def clean(self) -> None:
+        super().clean()
+        syn_set = {s.strip().lower() for s in (self.synonyms or []) if s.strip()}
+        ant_set = {a.strip().lower() for a in (self.antonyms or []) if a.strip()}
+        overlap = syn_set & ant_set
+        if overlap:
+            raise ValidationError(
+                {"antonyms": f"Terms cannot appear in both synonyms and antonyms: {sorted(overlap)}"}
+            )
+
+    def __str__(self) -> str:
+        return f"{self.headword} ({self.item_type})"
+
+
+class ItemPyqTag(models.Model):
+    """Previous-Year Question tag linking a VocabItem to an SSC exam/year/tier/shift."""
+
+    item = models.ForeignKey(
+        VocabItem,
+        on_delete=models.CASCADE,
+        related_name="pyq_tags",
+    )
+    exam = models.CharField(max_length=60, default="SSC CGL")
+    year = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(2000), MaxValueValidator(2100)],
+    )
+    tier = models.CharField(max_length=20)
+    shift = models.CharField(max_length=80, blank=True, default="")
+    asked_as = models.CharField(max_length=30, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item", "exam", "year", "tier", "shift"],
+                name="uq_vocab_pyq_tag",
+            ),
+            models.CheckConstraint(
+                condition=Q(year__gte=2000, year__lte=2100),
+                name="chk_vocab_pyq_year_range",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["year", "tier"], name="idx_vocab_pyq_year_tier"),
+        ]
+
+    def __str__(self) -> str:
+        parts = [self.exam, str(self.year), self.tier]
+        if self.shift:
+            parts.append(self.shift)
+        return " ".join(parts)
