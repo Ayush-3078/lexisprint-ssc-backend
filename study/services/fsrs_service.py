@@ -1,0 +1,398 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from datetime import timezone as dt_timezone
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.utils import timezone
+from fsrs import Card, Rating, Scheduler, State
+from rest_framework.exceptions import ValidationError
+
+from accounts.models import User, UserPreference
+from study.models import ReviewLog, UserItemProgress
+from vocab.models import VocabItem
+
+IST_TZ = ZoneInfo("Asia/Kolkata")
+MAX_REACTION_MS = 120_000
+SPEED_GATE_THRESHOLD_MS = 10_000
+LEECH_LAPSE_THRESHOLD = 3
+MAX_CONSECUTIVE_SAME_TYPE = 3
+
+
+@dataclass
+class QueueCard:
+    item: VocabItem
+    is_bookmarked: bool
+    is_new: bool
+
+
+@dataclass
+class StudyQueueResult:
+    due_count: int
+    new_remaining_today: int
+    new_count: int
+    cards: list[QueueCard]
+
+
+def _ensure_utc(dt: datetime | None) -> datetime:
+    if dt is None:
+        return timezone.now().astimezone(dt_timezone.utc)
+    if timezone.is_naive(dt):
+        return timezone.make_aware(dt, dt_timezone.utc)
+    return dt.astimezone(dt_timezone.utc)
+
+
+def _ist_day_bounds(now_utc: datetime) -> tuple[datetime, datetime, Any]:
+    now_ist = now_utc.astimezone(IST_TZ)
+    today_ist = now_ist.date()
+    start_ist = datetime.combine(today_ist, time.min, tzinfo=IST_TZ)
+    end_ist = start_ist + timedelta(days=1)
+    return start_ist.astimezone(dt_timezone.utc), end_ist.astimezone(dt_timezone.utc), today_ist
+
+
+def clamp_reaction_ms(reaction_ms: int) -> int:
+    """Clamp reaction latency to [0, MAX_REACTION_MS]."""
+    return max(0, min(MAX_REACTION_MS, int(reaction_ms)))
+
+
+def _get_user_preference(user: User) -> UserPreference:
+    pref, _ = UserPreference.objects.get_or_create(user=user)
+    return pref
+
+
+def _build_scheduler(desired_retention: float) -> Scheduler:
+    return Scheduler(desired_retention=desired_retention)
+
+
+def _card_from_progress(progress: UserItemProgress) -> Card:
+    if progress.fsrs_card_state:
+        return Card.from_dict(progress.fsrs_card_state)
+    return Card(
+        card_id=progress.card_id,
+        state=State(progress.state),
+        step=progress.step,
+        stability=progress.stability,
+        difficulty=progress.difficulty,
+        due=_ensure_utc(progress.due),
+        last_review=_ensure_utc(progress.last_review) if progress.last_review else None,
+    )
+
+
+def _interleave_cards(
+    cards: list[QueueCard],
+    *,
+    max_run: int = MAX_CONSECUTIVE_SAME_TYPE,
+    prefix_types: list[str] | None = None,
+) -> list[QueueCard]:
+    """Ensure at most max_run consecutive cards share the same item_type when alternatives exist."""
+    remaining = list(cards)
+    ordered: list[QueueCard] = []
+    history_types: list[str] = list(prefix_types or [])
+
+    while remaining:
+        if len(history_types) >= max_run and all(
+            history_types[-i] == history_types[-1]
+            for i in range(1, max_run + 1)
+        ):
+            blocked_type = history_types[-1]
+            pick_idx = next(
+                (idx for idx, c in enumerate(remaining) if c.item.item_type != blocked_type),
+                0,
+            )
+        else:
+            pick_idx = 0
+        chosen = remaining.pop(pick_idx)
+        ordered.append(chosen)
+        history_types.append(chosen.item.item_type)
+
+    return ordered
+
+
+def _update_streak(locked_user: User, today_ist) -> None:
+    if locked_user.last_study_date == today_ist:
+        return
+
+    if locked_user.last_study_date == (today_ist - timedelta(days=1)):
+        locked_user.current_streak += 1
+    else:
+        locked_user.current_streak = 1
+
+    if locked_user.current_streak > locked_user.longest_streak:
+        locked_user.longest_streak = locked_user.current_streak
+    locked_user.last_study_date = today_ist
+    locked_user.save(
+        update_fields=["current_streak", "longest_streak", "last_study_date"]
+    )
+
+
+@transaction.atomic
+def review_item(
+    *,
+    user: User,
+    item: VocabItem,
+    rating: int,
+    reaction_ms: int,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Apply FSRS scheduling, speed gate, leech tracking, ReviewLog, and streak update."""
+    if not item.is_active:
+        raise ValidationError({"item_id": ["Cannot review an inactive vocabulary item."]})
+
+    if rating not in (1, 2, 3, 4):
+        raise ValidationError({"rating": ["Rating must be an integer between 1 and 4."]})
+
+    now_utc = _ensure_utc(now)
+    _, _, today_ist = _ist_day_bounds(now_utc)
+    clamped_ms = clamp_reaction_ms(reaction_ms)
+
+    speed_gate_applied = False
+    effective_rating = rating
+    if rating == Rating.Easy.value and clamped_ms > SPEED_GATE_THRESHOLD_MS:
+        effective_rating = Rating.Good.value
+        speed_gate_applied = True
+
+    pref = _get_user_preference(user)
+    scheduler = _build_scheduler(pref.desired_retention)
+
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
+    progress, created = UserItemProgress.objects.select_for_update().get_or_create(
+        user=locked_user,
+        item=item,
+        defaults={
+            "state": State.Learning.value,
+            "step": 0,
+            "due": now_utc,
+        },
+    )
+
+    is_first_review = created or progress.last_review is None
+    if is_first_review:
+        card = Card(due=now_utc)
+        state_before = State.Learning.value
+        stability_before = None
+        elapsed_days = 0
+        if progress.first_reviewed_at is None:
+            progress.first_reviewed_at = now_utc
+    else:
+        card = _card_from_progress(progress)
+        state_before = progress.state
+        stability_before = progress.stability
+        elapsed_days = max(0, (now_utc.date() - _ensure_utc(progress.last_review).date()).days)
+
+    updated_card, _fsrs_log = scheduler.review_card(
+        card=card,
+        rating=Rating(effective_rating),
+        review_datetime=now_utc,
+        review_duration=clamped_ms,
+    )
+
+    scheduled_days = max(0, (updated_card.due.date() - now_utc.date()).days)
+
+    old_reps = progress.reps
+    new_reps = old_reps + 1
+    progress.reps = new_reps
+    progress.avg_reaction_ms = ((progress.avg_reaction_ms * old_reps) + clamped_ms) // new_reps
+
+    if effective_rating == Rating.Again.value:
+        progress.lapses += 1
+    if progress.lapses >= LEECH_LAPSE_THRESHOLD:
+        progress.is_leech = True
+
+    progress.card_id = updated_card.card_id
+    progress.state = updated_card.state.value
+    progress.step = updated_card.step
+    progress.stability = updated_card.stability
+    progress.difficulty = updated_card.difficulty
+    progress.due = updated_card.due
+    progress.last_review = updated_card.last_review or now_utc
+    progress.elapsed_days = elapsed_days
+    progress.scheduled_days = scheduled_days
+    progress.fsrs_card_state = updated_card.to_dict()
+    progress.save()
+
+    ReviewLog.objects.create(
+        user=locked_user,
+        item=item,
+        rating=effective_rating,
+        reaction_ms=clamped_ms,
+        state_before=state_before,
+        state_after=progress.state,
+        stability_before=stability_before,
+        stability_after=progress.stability,
+        scheduled_days=scheduled_days,
+        speed_gate_applied=speed_gate_applied,
+        source="flashcard",
+        reviewed_at=now_utc,
+    )
+
+    _update_streak(locked_user, today_ist)
+
+    return {
+        "item_id": item.id,
+        "due": progress.due,
+        "scheduled_days": scheduled_days,
+        "state": progress.state,
+        "state_label": progress.get_state_display(),
+        "speed_gate_applied": speed_gate_applied,
+        "is_leech": progress.is_leech,
+        "lapses": progress.lapses,
+        "reps": progress.reps,
+        "streak": {
+            "current": locked_user.current_streak,
+            "longest": locked_user.longest_streak,
+            "last_study_date": locked_user.last_study_date,
+        },
+    }
+
+
+def _new_remaining_today(user: User, pref: UserPreference, now_utc: datetime) -> int:
+    day_start_utc, day_end_utc, _ = _ist_day_bounds(now_utc)
+    first_reviewed_today = UserItemProgress.objects.filter(
+        user=user,
+        first_reviewed_at__gte=day_start_utc,
+        first_reviewed_at__lt=day_end_utc,
+    ).count()
+    return max(0, pref.daily_new_limit - first_reviewed_today)
+
+
+def build_queue(
+    user: User,
+    *,
+    now: datetime | None = None,
+    limit: int = 50,
+) -> StudyQueueResult:
+    """Build interleaved daily queue: overdue due cards first, then capped new cards."""
+    now_utc = _ensure_utc(now)
+    pref = _get_user_preference(user)
+    capped_limit = max(1, min(100, int(limit)))
+
+    due_qs = (
+        UserItemProgress.objects.filter(
+            user=user,
+            item__is_active=True,
+            last_review__isnull=False,
+            due__lte=now_utc,
+        )
+        .select_related("item")
+        .prefetch_related("item__pyq_tags")
+        .order_by("due", "id")
+    )
+    due_total = due_qs.count()
+    due_progress_rows = list(due_qs[:capped_limit])
+    due_cards = _interleave_cards(
+        [
+            QueueCard(
+                item=row.item,
+                is_bookmarked=row.is_bookmarked,
+                is_new=False,
+            )
+            for row in due_progress_rows
+        ]
+    )
+
+    new_remaining = _new_remaining_today(user, pref, now_utc)
+    slots_left = max(0, capped_limit - len(due_cards))
+    new_fetch_limit = min(new_remaining, slots_left)
+
+    new_cards: list[QueueCard] = []
+    if new_fetch_limit > 0:
+        reviewed_item_ids = UserItemProgress.objects.filter(
+            user=user,
+            last_review__isnull=False,
+        ).values_list("item_id", flat=True)
+
+        candidate_limit = max(new_fetch_limit * 4, 60)
+        candidate_items = list(
+            VocabItem.objects.filter(is_active=True)
+            .exclude(id__in=reviewed_item_ids)
+            .prefetch_related("pyq_tags")
+            .order_by("-frequency_score", "difficulty", "id")[:candidate_limit]
+        )
+
+        due_tail_types = [c.item.item_type for c in due_cards[-MAX_CONSECUTIVE_SAME_TYPE:]]
+        interleaved_candidates = _interleave_cards(
+            [
+                QueueCard(item=it, is_bookmarked=False, is_new=True)
+                for it in candidate_items
+            ],
+            prefix_types=due_tail_types,
+        )[:new_fetch_limit]
+
+        bookmarked_ids = set(
+            UserItemProgress.objects.filter(
+                user=user,
+                item_id__in=[qc.item.id for qc in interleaved_candidates],
+                is_bookmarked=True,
+            ).values_list("item_id", flat=True)
+        )
+
+        new_cards = [
+            QueueCard(
+                item=qc.item,
+                is_bookmarked=(qc.item.id in bookmarked_ids),
+                is_new=True,
+            )
+            for qc in interleaved_candidates
+        ]
+
+    return StudyQueueResult(
+        due_count=due_total,
+        new_remaining_today=new_remaining,
+        new_count=len(new_cards),
+        cards=due_cards + new_cards,
+    )
+
+
+def get_study_summary(user: User, *, now: datetime | None = None) -> dict[str, Any]:
+    """Return lightweight dashboard counts for the authenticated learner."""
+    now_utc = _ensure_utc(now)
+    pref = _get_user_preference(user)
+    day_start_utc, day_end_utc, _ = _ist_day_bounds(now_utc)
+
+    due_count = UserItemProgress.objects.filter(
+        user=user,
+        item__is_active=True,
+        last_review__isnull=False,
+        due__lte=now_utc,
+    ).count()
+
+    new_remaining_today = _new_remaining_today(user, pref, now_utc)
+
+    reviewed_today = ReviewLog.objects.filter(
+        user=user,
+        reviewed_at__gte=day_start_utc,
+        reviewed_at__lt=day_end_utc,
+    ).count()
+
+    total_learned = UserItemProgress.objects.filter(
+        user=user,
+        last_review__isnull=False,
+    ).count()
+
+    return {
+        "due_count": due_count,
+        "new_remaining_today": new_remaining_today,
+        "reviewed_today": reviewed_today,
+        "total_learned": total_learned,
+        "streak": {
+            "current": user.current_streak,
+            "longest": user.longest_streak,
+            "last_study_date": user.last_study_date,
+        },
+    }
+
+
+@transaction.atomic
+def toggle_bookmark(user: User, item: VocabItem) -> bool:
+    """Toggle is_bookmarked lazily without marking an unseen card as reviewed."""
+    progress, _ = UserItemProgress.objects.select_for_update().get_or_create(
+        user=user,
+        item=item,
+        defaults={"state": State.Learning.value, "step": 0},
+    )
+    progress.is_bookmarked = not progress.is_bookmarked
+    progress.save(update_fields=["is_bookmarked", "updated_at"])
+    return progress.is_bookmarked

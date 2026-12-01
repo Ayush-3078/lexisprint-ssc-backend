@@ -1,0 +1,36 @@
+{
+  "_note": "Canonical JSON template for import_vocab. Pass either a top-level array or an object with an 'items' array.",
+  "items": [
+    {
+      "item_type": "synonym",
+      "headword": "Ephemeral",
+      "meaning": "Lasting for a very short period of time.",
+      "hindi_gloss": "क्षणभंगुर",
+      "synonyms": ["transient", "fleeting", "evanescent"],
+      "antonyms": ["permanent", "perpetual", "enduring"],
+      "example_sentence": "Fame on social media is often ephemeral.",
+      "mnemonic": "E-PHEM-eral -> fades away like a faint whisper.",
+      "difficulty": 2,
+      "pyq_tags": [
+        {
+          "exam": "SSC CGL",
+          "year": 2023,
+          "tier": "Tier-1",
+          "shift": ""
+        }
+      ]
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Spill the beans",
+      "meaning": "To reveal secret or confidential information unintentionally or prematurely.",
+      "hindi_gloss": "राज़ खोल देना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentence": "Please do not spill the beans about the surprise farewell party.",
+      "mnemonic": "Ancient voting used colored beans in a jar; spilling them exposed the secret.",
+      "difficulty": 1,
+      "pyq_tags": []
+    }
+  ]
+}

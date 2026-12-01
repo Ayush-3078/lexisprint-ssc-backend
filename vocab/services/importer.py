@@ -1,0 +1,317 @@
+from __future__ import annotations
+
+import csv
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from django.db import transaction
+from django.utils.text import slugify
+
+from vocab.models import ItemPyqTag, VocabItem
+
+MIN_MEANING_LENGTH = 5
+VALID_ITEM_TYPES = set(VocabItem.ItemType.values)
+
+
+@dataclass
+class RowError:
+    row: int
+    reason: str
+    headword: str = ""
+
+
+@dataclass
+class ImportReport:
+    created: int = 0
+    updated: int = 0
+    unchanged: int = 0
+    rejected: int = 0
+    errors: list[RowError] = field(default_factory=list)
+    dry_run: bool = False
+    aborted: bool = False
+
+
+def make_vocab_slug(headword: str, item_type: str) -> str:
+    """Build deterministic lowercase hyphenated slug from headword and item_type."""
+    base = slugify(f"{headword}-{item_type}")
+    return base[:255]
+
+
+def _clean_text(value: Any) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _parse_term_list(raw: Any, field_name: str, *, is_csv: bool) -> list[str]:
+    if raw is None or raw == "":
+        return []
+    if is_csv:
+        if not isinstance(raw, str):
+            raise ValueError(f"{field_name} must be a string in CSV.")
+        items = [part.strip() for part in raw.split("|")]
+    else:
+        if not isinstance(raw, list):
+            raise ValueError(f"{field_name} must be a list.")
+        items = []
+        for entry in raw:
+            if not isinstance(entry, str):
+                raise ValueError(f"{field_name} must contain strings only.")
+            items.append(entry.strip())
+
+    for entry in items:
+        if entry == "":
+            raise ValueError(f"{field_name} contains an empty string.")
+
+    seen_lower: set[str] = set()
+    for entry in items:
+        low = entry.lower()
+        if low in seen_lower:
+            raise ValueError(f"{field_name} contains duplicate entry '{entry}'.")
+        seen_lower.add(low)
+
+    return items
+
+
+def _parse_pyq_tags(raw: Any, *, is_csv: bool) -> list[dict[str, Any]]:
+    if raw is None or raw == "":
+        return []
+    if is_csv:
+        if isinstance(raw, str):
+            raw = raw.strip()
+            if not raw:
+                return []
+            try:
+                raw = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"pyq_tags CSV cell must be valid JSON array: {exc}") from exc
+    if not isinstance(raw, list):
+        raise ValueError("pyq_tags must be a list.")
+
+    parsed: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, int, str, str]] = set()
+    for idx, tag in enumerate(raw, start=1):
+        if not isinstance(tag, dict):
+            raise ValueError(f"pyq_tags[{idx}] must be an object.")
+        exam = _clean_text(tag.get("exam") or "SSC CGL")
+        tier = _clean_text(tag.get("tier"))
+        shift = _clean_text(tag.get("shift"))
+        asked_as = _clean_text(tag.get("asked_as"))
+        try:
+            year = int(tag.get("year"))
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"pyq_tags[{idx}].year must be an integer.") from exc
+        if not exam or not tier:
+            raise ValueError(f"pyq_tags[{idx}] requires non-empty exam and tier.")
+        if not (2000 <= year <= 2100):
+            raise ValueError(f"pyq_tags[{idx}].year must be between 2000 and 2100.")
+        key = (exam, year, tier, shift)
+        if key in seen_keys:
+            raise ValueError(f"pyq_tags contains duplicate tag {key}.")
+        seen_keys.add(key)
+        parsed.append(
+            {
+                "exam": exam,
+                "year": year,
+                "tier": tier,
+                "shift": shift,
+                "asked_as": asked_as,
+            }
+        )
+    return parsed
+
+
+def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise ValueError("Record must be an object.")
+
+    item_type = _clean_text(raw.get("item_type")).lower()
+    if not item_type:
+        raise ValueError("Missing required field 'item_type'.")
+    if item_type not in VALID_ITEM_TYPES:
+        raise ValueError(
+            f"Invalid item_type '{item_type}'. Allowed: {sorted(VALID_ITEM_TYPES)}."
+        )
+
+    headword = _clean_text(raw.get("headword"))
+    if not headword:
+        raise ValueError("Missing required field 'headword'.")
+
+    meaning = _clean_text(raw.get("meaning"))
+    if not meaning:
+        raise ValueError("Missing required field 'meaning'.")
+    if len(meaning) < MIN_MEANING_LENGTH:
+        raise ValueError(f"meaning must be at least {MIN_MEANING_LENGTH} characters.")
+
+    example_sentence = _clean_text(raw.get("example_sentence"))
+    if not example_sentence:
+        raise ValueError("Missing required field 'example_sentence'.")
+
+    raw_diff = raw.get("difficulty")
+    if raw_diff is None or raw_diff == "":
+        raise ValueError("Missing required field 'difficulty'.")
+    try:
+        difficulty = int(raw_diff)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("difficulty must be an integer between 1 and 5.") from exc
+    if not (1 <= difficulty <= 5):
+        raise ValueError(f"difficulty must be between 1 and 5 (got {difficulty}).")
+
+    hindi_gloss = _clean_text(raw.get("hindi_gloss"))
+    mnemonic = _clean_text(raw.get("mnemonic"))
+
+    synonyms = _parse_term_list(raw.get("synonyms"), "synonyms", is_csv=is_csv)
+    antonyms = _parse_term_list(raw.get("antonyms"), "antonyms", is_csv=is_csv)
+
+    headword_lower = headword.lower()
+    syn_lower = {s.lower() for s in synonyms}
+    ant_lower = {a.lower() for a in antonyms}
+
+    if headword_lower in syn_lower:
+        raise ValueError(f"headword '{headword}' cannot appear in its own synonyms.")
+    if headword_lower in ant_lower:
+        raise ValueError(f"headword '{headword}' cannot appear in its own antonyms.")
+
+    overlap = syn_lower & ant_lower
+    if overlap:
+        raise ValueError(f"synonyms and antonyms overlap on: {sorted(overlap)}.")
+
+    slug = make_vocab_slug(headword, item_type)
+    if not slug:
+        raise ValueError("Could not generate a valid slug from headword and item_type.")
+
+    pyq_tags = _parse_pyq_tags(raw.get("pyq_tags"), is_csv=is_csv)
+
+    return {
+        "slug": slug,
+        "item_type": item_type,
+        "headword": headword,
+        "meaning": meaning,
+        "hindi_gloss": hindi_gloss,
+        "synonyms": synonyms,
+        "antonyms": antonyms,
+        "example_sentence": example_sentence,
+        "mnemonic": mnemonic,
+        "difficulty": difficulty,
+        "pyq_tags": pyq_tags,
+    }
+
+
+def load_raw_records(path: Path, fmt: str | None = None) -> tuple[list[dict[str, Any]], bool]:
+    """Load JSON or CSV records from disk, returning (records, is_csv)."""
+    if not path.exists():
+        raise FileNotFoundError(f"Input file not found: {path}")
+
+    resolved_fmt = (fmt or path.suffix.lstrip(".")).lower()
+    if resolved_fmt == "json":
+        with path.open("r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+            return payload["items"], False
+        if isinstance(payload, list):
+            return payload, False
+        raise ValueError("JSON file must contain a list of records or an object with an 'items' list.")
+
+    if resolved_fmt == "csv":
+        with path.open("r", encoding="utf-8-sig", newline="") as fh:
+            reader = csv.DictReader(fh)
+            return list(reader), True
+
+    raise ValueError(f"Unsupported format '{resolved_fmt}'. Expected 'json' or 'csv'.")
+
+
+def _sync_pyq_tags(item: VocabItem, incoming_tags: list[dict[str, Any]]) -> bool:
+    """Sync ItemPyqTag rows for an item; returns True if tags changed."""
+    existing_tags = list(item.pyq_tags.all())
+    existing_map = {
+        (t.exam, t.year, t.tier, t.shift): t
+        for t in existing_tags
+    }
+    incoming_map = {
+        (t["exam"], t["year"], t["tier"], t["shift"]): t
+        for t in incoming_tags
+    }
+
+    changed = False
+    to_delete_ids = [
+        t.id for key, t in existing_map.items() if key not in incoming_map
+    ]
+    if to_delete_ids:
+        ItemPyqTag.objects.filter(id__in=to_delete_ids).delete()
+        changed = True
+
+    for key, tag_data in incoming_map.items():
+        if key not in existing_map:
+            ItemPyqTag.objects.create(item=item, **tag_data)
+            changed = True
+        else:
+            existing_obj = existing_map[key]
+            if existing_obj.asked_as != tag_data["asked_as"]:
+                existing_obj.asked_as = tag_data["asked_as"]
+                existing_obj.save(update_fields=["asked_as"])
+                changed = True
+
+    return changed
+
+
+def import_vocab_file(
+    path: Path,
+    *,
+    fmt: str | None = None,
+    dry_run: bool = False,
+    strict: bool = False,
+) -> ImportReport:
+    """Validate and idempotently upsert VocabItem records in a single transaction."""
+    records, is_csv = load_raw_records(path, fmt=fmt)
+    report = ImportReport(dry_run=dry_run)
+
+    validated_rows: list[tuple[int, dict[str, Any]]] = []
+    seen_slugs: set[str] = set()
+
+    for idx, raw in enumerate(records, start=1):
+        headword_hint = _clean_text(raw.get("headword")) if isinstance(raw, dict) else ""
+        try:
+            cleaned = _validate_record(raw, is_csv=is_csv)
+            if cleaned["slug"] in seen_slugs:
+                raise ValueError(f"Duplicate slug '{cleaned['slug']}' within input file.")
+            seen_slugs.add(cleaned["slug"])
+            validated_rows.append((idx, cleaned))
+        except ValueError as exc:
+            report.rejected += 1
+            report.errors.append(RowError(row=idx, reason=str(exc), headword=headword_hint))
+
+    if strict and report.rejected > 0:
+        report.aborted = True
+        return report
+
+    with transaction.atomic():
+        for _row_num, row in validated_rows:
+            tags = row.pop("pyq_tags")
+            slug = row["slug"]
+
+            existing = VocabItem.objects.prefetch_related("pyq_tags").filter(slug=slug).first()
+            if existing is None:
+                item = VocabItem.objects.create(**row)
+                for tag_data in tags:
+                    ItemPyqTag.objects.create(item=item, **tag_data)
+                report.created += 1
+            else:
+                fields_changed = False
+                for field_name, new_val in row.items():
+                    if getattr(existing, field_name) != new_val:
+                        setattr(existing, field_name, new_val)
+                        fields_changed = True
+                if fields_changed:
+                    existing.save()
+                tags_changed = _sync_pyq_tags(existing, tags)
+                if fields_changed or tags_changed:
+                    report.updated += 1
+                else:
+                    report.unchanged += 1
+
+        if dry_run:
+            transaction.set_rollback(True)
+
+    return report

@@ -26,14 +26,17 @@ class UserItemProgress(models.Model):
         related_name="user_progress",
     )
     fsrs_card_state = models.JSONField(default=dict, blank=True)
+    card_id = models.BigIntegerField(null=True, blank=True)
     state = models.PositiveSmallIntegerField(
         choices=FsrsState.choices,
         default=FsrsState.LEARNING,
     )
+    step = models.PositiveSmallIntegerField(null=True, blank=True, default=0)
     due = models.DateTimeField(default=timezone.now)
     stability = models.FloatField(null=True, blank=True)
     difficulty = models.FloatField(null=True, blank=True)
     last_review = models.DateTimeField(null=True, blank=True)
+    first_reviewed_at = models.DateTimeField(null=True, blank=True)
     reps = models.PositiveIntegerField(default=0)
     lapses = models.PositiveIntegerField(default=0)
     elapsed_days = models.PositiveIntegerField(default=0)
@@ -66,6 +69,10 @@ class UserItemProgress(models.Model):
             models.Index(
                 fields=["user", "is_leech", "is_bookmarked"],
                 name="idx_study_leech_bookmark",
+            ),
+            models.Index(
+                fields=["user", "first_reviewed_at"],
+                name="idx_study_user_first_reviewed",
             ),
         ]
 
@@ -106,6 +113,7 @@ class ReviewLog(models.Model):
     stability_before = models.FloatField(null=True, blank=True)
     stability_after = models.FloatField(null=True, blank=True)
     scheduled_days = models.PositiveIntegerField(default=0)
+    speed_gate_applied = models.BooleanField(default=False)
     source = models.CharField(max_length=20, default="flashcard")
     reviewed_at = models.DateTimeField(default=timezone.now)
 

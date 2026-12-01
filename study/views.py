@@ -1,3 +1,104 @@
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404
+from rest_framework import status
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-# Create your views here.
+from study.serializers import PyqTagSerializer, ReviewSubmitSerializer
+from study.services.fsrs_service import (
+    build_queue,
+    get_study_summary,
+    review_item,
+    toggle_bookmark,
+)
+from vocab.models import VocabItem
+
+
+class StudyQueueView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        raw_limit = request.query_params.get("limit", "50")
+        try:
+            limit = int(raw_limit)
+        except ValueError as exc:
+            raise ValidationError({"limit": ["limit must be an integer."]}) from exc
+        if limit < 1 or limit > 100:
+            raise ValidationError({"limit": ["limit must be between 1 and 100."]})
+
+        queue = build_queue(request.user, limit=limit)
+
+        serialized_cards = []
+        for qc in queue.cards:
+            item = qc.item
+            serialized_cards.append(
+                {
+                    "id": item.id,
+                    "item_type": item.item_type,
+                    "headword": item.headword,
+                    "meaning": item.meaning,
+                    "hindi_gloss": item.hindi_gloss,
+                    "synonyms": item.synonyms,
+                    "antonyms": item.antonyms,
+                    "example_sentence": item.example_sentence,
+                    "mnemonic": item.mnemonic,
+                    "difficulty": item.difficulty,
+                    "pyq_tags": PyqTagSerializer(item.pyq_tags.all(), many=True).data,
+                    "is_bookmarked": qc.is_bookmarked,
+                    "is_new": qc.is_new,
+                }
+            )
+
+        return Response(
+            {
+                "due_count": queue.due_count,
+                "new_remaining_today": queue.new_remaining_today,
+                "new_count": queue.new_count,
+                "streak": {
+                    "current": request.user.current_streak,
+                    "longest": request.user.longest_streak,
+                    "last_study_date": request.user.last_study_date,
+                },
+                "cards": serialized_cards,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class StudyReviewView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        serializer = ReviewSubmitSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        item = get_object_or_404(VocabItem, pk=serializer.validated_data["item_id"])
+        result = review_item(
+            user=request.user,
+            item=item,
+            rating=serializer.validated_data["rating"],
+            reaction_ms=serializer.validated_data["reaction_ms"],
+        )
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class StudyBookmarkToggleView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, item_id: int) -> Response:
+        item = get_object_or_404(VocabItem, pk=item_id, is_active=True)
+        is_bookmarked = toggle_bookmark(request.user, item)
+        return Response(
+            {"item_id": item.id, "is_bookmarked": is_bookmarked},
+            status=status.HTTP_200_OK,
+        )
+
+
+class StudySummaryView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        summary = get_study_summary(request.user)
+        return Response(summary, status=status.HTTP_200_OK)
