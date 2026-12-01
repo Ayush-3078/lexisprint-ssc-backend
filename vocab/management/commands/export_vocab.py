@@ -36,6 +36,7 @@ class Command(BaseCommand):
                 {
                     "item_type": item.item_type,
                     "headword": item.headword,
+                    "part_of_speech": item.part_of_speech,
                     "meaning": item.meaning,
                     "hindi_gloss": item.hindi_gloss,
                     "synonyms": list(item.synonyms or []),
@@ -43,6 +44,7 @@ class Command(BaseCommand):
                     "example_sentence": item.example_sentence,
                     "mnemonic": item.mnemonic,
                     "difficulty": item.difficulty,
+                    "frequency_score": item.frequency_score,
                     "pyq_tags": [
                         {
                             "exam": t.exam,

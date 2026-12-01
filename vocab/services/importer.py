@@ -161,6 +161,17 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
 
     hindi_gloss = _clean_text(raw.get("hindi_gloss"))
     mnemonic = _clean_text(raw.get("mnemonic"))
+    phonetic = _clean_text(raw.get("phonetic"))[:120]
+    part_of_speech = _clean_text(raw.get("part_of_speech"))[:40]
+
+    raw_freq = raw.get("frequency_score")
+    if raw_freq is None or raw_freq == "":
+        frequency_score = 50
+    else:
+        try:
+            frequency_score = max(0, int(raw_freq))
+        except (TypeError, ValueError) as exc:
+            raise ValueError("frequency_score must be a non-negative integer.") from exc
 
     synonyms = _parse_term_list(raw.get("synonyms"), "synonyms", is_csv=is_csv)
     antonyms = _parse_term_list(raw.get("antonyms"), "antonyms", is_csv=is_csv)
@@ -188,6 +199,8 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
         "slug": slug,
         "item_type": item_type,
         "headword": headword,
+        "phonetic": phonetic,
+        "part_of_speech": part_of_speech,
         "meaning": meaning,
         "hindi_gloss": hindi_gloss,
         "synonyms": synonyms,
@@ -195,6 +208,7 @@ def _validate_record(raw: dict[str, Any], *, is_csv: bool) -> dict[str, Any]:
         "example_sentence": example_sentence,
         "mnemonic": mnemonic,
         "difficulty": difficulty,
+        "frequency_score": frequency_score,
         "pyq_tags": pyq_tags,
     }
 
