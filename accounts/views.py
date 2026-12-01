@@ -30,6 +30,8 @@ def _user_payload(user) -> dict:
             "current": user.current_streak,
             "longest": user.longest_streak,
             "last_study_date": user.last_study_date,
+            "freezes": user.streak_freezes,
+            "freeze_used_on": user.streak_freeze_used_on,
         },
     }
 

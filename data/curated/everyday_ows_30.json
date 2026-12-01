@@ -1,0 +1,485 @@
+{
+  "_note": "24 high-utility everyday One-Word Substitution entries with plain-English explanations, natural examples, memory tricks, and emojis.",
+  "items": [
+    {
+      "item_type": "ows",
+      "headword": "Altruist",
+      "part_of_speech": "noun",
+      "meaning": "A person who unselfishly cares about and helps other people.",
+      "simple_explanation": "Someone who puts other people's happiness ahead of their own.",
+      "hindi_gloss": "परोपकारी",
+      "synonyms": ["philanthropist", "humanitarian"],
+      "antonyms": ["egoist"],
+      "example_sentences": [
+        "Even when money was tight, the altruist quietly paid for her neighbour's groceries.",
+        "True altruists volunteer without looking for praise or recognition."
+      ],
+      "mnemonic": "ALTER (other) -> someone focused on 'others'.",
+      "usage_note": "Adjective form is 'altruistic'. Contrast with 'egoist' (self-centered).",
+      "emoji": "🤝",
+      "difficulty": 2,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Ambiguous",
+      "part_of_speech": "adjective",
+      "meaning": "Open to more than one interpretation; unclear or inexact.",
+      "simple_explanation": "Having a double or unclear meaning so you are not sure what is meant.",
+      "hindi_gloss": "अस्पष्ट / द्विअर्थी",
+      "synonyms": ["vague", "unclear"],
+      "antonyms": ["explicit", "clear"],
+      "example_sentences": [
+        "His ambiguous reply left everyone wondering whether he agreed or refused.",
+        "Avoid ambiguous wording in instructions so new teammates know what to do."
+      ],
+      "mnemonic": "AMBI (both/two, like ambidextrous) -> could go two ways.",
+      "usage_note": "Different from 'ambivalent' (having mixed feelings about something).",
+      "emoji": "🌫️",
+      "difficulty": 2,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Anonymous",
+      "part_of_speech": "adjective",
+      "meaning": "Without any name acknowledged; of unknown identity or authorship.",
+      "simple_explanation": "Done or written by someone whose name is hidden or unknown.",
+      "hindi_gloss": "गुमनाम / बेनाम",
+      "synonyms": ["unnamed", "unidentified"],
+      "antonyms": ["named", "signed"],
+      "example_sentences": [
+        "An anonymous donor gifted twenty laptops to the village library.",
+        "Employees shared honest feedback through an anonymous survey."
+      ],
+      "mnemonic": "AN (without) + ONYM (name, like synonym) -> without a name.",
+      "usage_note": "Compare with 'pseudonym' (a fake pen name used instead of a real name).",
+      "emoji": "🕵️",
+      "difficulty": 1,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Optimist",
+      "part_of_speech": "noun",
+      "meaning": "A person who tends to be hopeful and expect good outcomes.",
+      "simple_explanation": "Someone who looks on the bright side even in tough times.",
+      "hindi_gloss": "आशावादी",
+      "synonyms": ["idealist"],
+      "antonyms": ["pessimist", "cynic"],
+      "example_sentences": [
+        "Like a true optimist, she saw the delayed flight as extra time to read.",
+        "An optimist looks for possibilities where others only see roadblocks."
+      ],
+      "mnemonic": "OPTIM (best, like optimal) -> expects the best outcome.",
+      "usage_note": "Adjective: 'optimistic'; noun: 'optimism'.",
+      "emoji": "☀️",
+      "difficulty": 1,
+      "frequency_score": 96,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Pessimist",
+      "part_of_speech": "noun",
+      "meaning": "A person who tends to see the worst aspect of things or expect failure.",
+      "simple_explanation": "Someone who usually expects things to go wrong.",
+      "hindi_gloss": "निराशावादी",
+      "synonyms": ["cynic", "defeatist"],
+      "antonyms": ["optimist"],
+      "example_sentences": [
+        "A pessimist assumes it will rain even on a sunny morning.",
+        "Try not to sound like a pessimist before we even hear the full plan."
+      ],
+      "mnemonic": "PESSIM (worst) -> always imagines the worst-case outcome.",
+      "usage_note": "Paired directly as the opposite of 'optimist'.",
+      "emoji": "🌧️",
+      "difficulty": 1,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Introvert",
+      "part_of_speech": "noun",
+      "meaning": "A shy or quiet person who recharges by spending time alone.",
+      "simple_explanation": "Someone who feels most energized in quiet settings rather than big crowds.",
+      "hindi_gloss": "अंतर्मुखी",
+      "synonyms": ["loner"],
+      "antonyms": ["extrovert"],
+      "example_sentences": [
+        "As an introvert, Aarav prefers deep one-on-one chats over noisy parties.",
+        "Many great listeners are natural introverts who think before speaking."
+      ],
+      "mnemonic": "INTRO (inward) + VERT (turn) -> turns energy inward.",
+      "usage_note": "Contrast with 'extrovert' (outward) and 'ambivert' (balanced).",
+      "emoji": "🎧",
+      "difficulty": 1,
+      "frequency_score": 93,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Extrovert",
+      "part_of_speech": "noun",
+      "meaning": "An outgoing, socially confident person energized by company.",
+      "simple_explanation": "Someone who loves meeting people and feels energized in groups.",
+      "hindi_gloss": "बहिर्मुखी",
+      "synonyms": ["gregarious"],
+      "antonyms": ["introvert"],
+      "example_sentences": [
+        "An extrovert can walk into a room of strangers and make friends in minutes.",
+        "Hosting the community meetup was effortless for an extrovert like Maya."
+      ],
+      "mnemonic": "EXTRO (outward) + VERT (turn) -> turns energy outward.",
+      "usage_note": "Also spelled 'extravert' in psychology texts.",
+      "emoji": "🎉",
+      "difficulty": 1,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Ubiquitous",
+      "part_of_speech": "adjective",
+      "meaning": "Present, appearing, or found everywhere at once.",
+      "simple_explanation": "Seen or found everywhere you look in everyday life.",
+      "hindi_gloss": "सर्वव्यापी / हर जगह",
+      "synonyms": ["omnipresent", "pervasive"],
+      "antonyms": ["rare", "scarce"],
+      "example_sentences": [
+        "Smartphones have become ubiquitous on morning train commutes.",
+        "Coffee shops are nearly ubiquitous across busy city corners."
+      ],
+      "mnemonic": "UBI (where) + QUITOUS -> everywhere you ask 'where?'.",
+      "usage_note": "Strong formal alternative to 'everywhere' in writing.",
+      "emoji": "🌍",
+      "difficulty": 3,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Inevitable",
+      "part_of_speech": "adjective",
+      "meaning": "Certain to happen; unavoidable.",
+      "simple_explanation": "Something bound to happen sooner or later no matter what you try.",
+      "hindi_gloss": "अटल / जिसे टाला न जा सके",
+      "synonyms": ["unavoidable", "certain"],
+      "antonyms": ["avoidable", "preventable"],
+      "example_sentences": [
+        "With storm clouds gathering, a sudden downpour felt inevitable.",
+        "Making small mistakes is an inevitable part of learning a new skill."
+      ],
+      "mnemonic": "IN (not) + EVIT (avoid) -> cannot be avoided.",
+      "usage_note": "Adverb: 'inevitably'. Often follows 'seem' or 'become'.",
+      "emoji": "⏳",
+      "difficulty": 2,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Resilient",
+      "part_of_speech": "adjective",
+      "meaning": "Able to withstand or recover quickly from difficult conditions.",
+      "simple_explanation": "Bouncing back quickly after setbacks, stress, or change.",
+      "hindi_gloss": "लचीला / जल्दी उबरने वाला",
+      "synonyms": ["tough", "adaptable"],
+      "antonyms": ["fragile", "brittle"],
+      "example_sentences": [
+        "Coastal trees are resilient enough to survive strong monsoon winds.",
+        "Keeping a calm routine helps learners stay resilient after bad days."
+      ],
+      "mnemonic": "RE (back) + SIL (jump) -> able to bounce back up.",
+      "usage_note": "Works for both people ('resilient mindset') and materials/systems.",
+      "emoji": "🌱",
+      "difficulty": 2,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Transparent",
+      "part_of_speech": "adjective",
+      "meaning": "Allowing light to pass through cleanly, or open and honest without secrets.",
+      "simple_explanation": "See-through like clear glass, or completely open and honest.",
+      "hindi_gloss": "पारदर्शी / स्पष्ट",
+      "synonyms": ["clear", "candid"],
+      "antonyms": ["opaque", "secretive"],
+      "example_sentences": [
+        "We used transparent glass jars so we could spot every spice at a glance.",
+        "Users trust apps that are transparent about pricing and privacy."
+      ],
+      "mnemonic": "TRANS (across) + PARENT (appear) -> you can see right through it.",
+      "usage_note": "Contrast with 'translucent' (frosted/partial light) and 'opaque' (blocks light).",
+      "emoji": "🪟",
+      "difficulty": 1,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Nostalgia",
+      "part_of_speech": "noun",
+      "meaning": "A sentimental longing or warm affection for a period in the past.",
+      "simple_explanation": "That bittersweet warm feeling when you miss happy moments from the past.",
+      "hindi_gloss": "अतीत की याद / पुरानी यादें",
+      "synonyms": ["reminiscence", "wistfulness"],
+      "antonyms": [],
+      "example_sentences": [
+        "Hearing that old radio song filled the room with instant nostalgia.",
+        "Smelling rain on hot soil often sparks childhood nostalgia."
+      ],
+      "mnemonic": "NOST (return home) + ALGIA (ache/pain) -> longing for past home.",
+      "usage_note": "Adjective: 'nostalgic' (feeling nostalgic about school days).",
+      "emoji": "📻",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Empathy",
+      "part_of_speech": "noun",
+      "meaning": "The ability to understand and share the feelings of another person.",
+      "simple_explanation": "Putting yourself in someone else's shoes and truly feeling what they feel.",
+      "hindi_gloss": "समानुभूति",
+      "synonyms": ["compassion", "understanding"],
+      "antonyms": ["indifference", "apathy"],
+      "example_sentences": [
+        "Good doctors listen with genuine empathy before prescribing treatment.",
+        "Reading stories from around the world builds empathy for different lives."
+      ],
+      "mnemonic": "EM (in) + PATHY (feeling) -> stepping right inside another's feeling.",
+      "usage_note": "Deeper than 'sympathy' (feeling sorry FOR someone vs feeling WITH them).",
+      "emoji": "💛",
+      "difficulty": 2,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Eloquent",
+      "part_of_speech": "adjective",
+      "meaning": "Fluent, persuasive, and graceful in speaking or writing.",
+      "simple_explanation": "Expressing ideas so clearly and smoothly that people love listening.",
+      "hindi_gloss": "सुवक्ता / प्रभावशाली वक्ता",
+      "synonyms": ["articulate", "fluent"],
+      "antonyms": ["inarticulate", "halting"],
+      "example_sentences": [
+        "Her eloquent farewell speech brought half the auditorium to tears.",
+        "You do not need big words to be eloquent—just clarity and honesty."
+      ],
+      "mnemonic": "E (out) + LOQU (speak) -> words flow smoothly out.",
+      "usage_note": "Shares the 'loqu-' root with 'loquacious' (talkative).",
+      "emoji": "🎙️",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Frugal",
+      "part_of_speech": "adjective",
+      "meaning": "Sparing or economical with money, food, or resources.",
+      "simple_explanation": "Careful and smart about spending without being stingy.",
+      "hindi_gloss": "मितव्ययी / किफायती",
+      "synonyms": ["thrifty", "economical"],
+      "antonyms": ["extravagant", "wasteful"],
+      "example_sentences": [
+        "Cooking at home kept their monthly food budget frugal and healthy.",
+        "Frugal habits help you save for the experiences that matter most."
+      ],
+      "mnemonic": "FRUG-al -> lives simply on fruits & essentials without waste.",
+      "usage_note": "Positive tone ('smartly economical'), whereas 'miserly' is negative.",
+      "emoji": "🪙",
+      "difficulty": 2,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Gullible",
+      "part_of_speech": "adjective",
+      "meaning": "Easily persuaded to believe something false or unrealistic.",
+      "simple_explanation": "Quick to believe almost anything people tell you, even tricks.",
+      "hindi_gloss": "भोला / आसानी से ठगा जाने वाला",
+      "synonyms": ["naive", "credulous"],
+      "antonyms": ["skeptical", "cynical"],
+      "example_sentences": [
+        "Scam emails target gullible readers with urgent fake prize notices.",
+        "Only a very gullible friend would believe that April Fools' story."
+      ],
+      "mnemonic": "GULL-ible -> easily 'gulled' (fooled) into swallowing a lie.",
+      "usage_note": "Do not confuse with 'credible' (believable) vs 'credulous' (gullible).",
+      "emoji": "🐟",
+      "difficulty": 2,
+      "frequency_score": 89,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Indispensable",
+      "part_of_speech": "adjective",
+      "meaning": "Absolutely necessary; impossible to do without.",
+      "simple_explanation": "So important that things simply cannot work smoothly without it.",
+      "hindi_gloss": "अनिवार्य / अपरिहार्य",
+      "synonyms": ["essential", "vital"],
+      "antonyms": ["optional", "expendable"],
+      "example_sentences": [
+        "A reliable backup drive is indispensable before updating any laptop.",
+        "Clean water is indispensable to every living community."
+      ],
+      "mnemonic": "IN (not) + DISPENSABLE (throwable) -> cannot be dispensed with.",
+      "usage_note": "Watch the spelling: ends with '-able', not '-ible'.",
+      "emoji": "🔑",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Credible",
+      "part_of_speech": "adjective",
+      "meaning": "Able to be believed; convincing and trustworthy.",
+      "simple_explanation": "Trustworthy and backed up enough that reasonable people believe it.",
+      "hindi_gloss": "विश्वसनीय",
+      "synonyms": ["believable", "reliable"],
+      "antonyms": ["implausible", "unreliable"],
+      "example_sentences": [
+        "Always check whether a viral post comes from a credible news source.",
+        "She presented credible evidence that settled the argument quickly."
+      ],
+      "mnemonic": "CRED (trust/believe, like credit) -> worthy of belief.",
+      "usage_note": "Compare 'credible' (trustworthy) vs 'creditable' (deserving praise).",
+      "emoji": "🛡️",
+      "difficulty": 2,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Plausible",
+      "part_of_speech": "adjective",
+      "meaning": "Seeming reasonable, believable, or probable at first look.",
+      "simple_explanation": "Sounds realistic enough that it could easily be true.",
+      "hindi_gloss": "मुमकिन / विश्वसनीय लगने वाला",
+      "synonyms": ["believable", "likely"],
+      "antonyms": ["implausible", "far-fetched"],
+      "example_sentences": [
+        "Traffic jam on the bridge sounded like a plausible excuse for being late.",
+        "That mystery novel had a clever, plausible twist at the end."
+      ],
+      "mnemonic": "PLAUS (applaud) -> worth applauding because it makes sense.",
+      "usage_note": "Often paired with nouns like 'explanation', 'theory', or 'excuse'.",
+      "emoji": "🤔",
+      "difficulty": 2,
+      "frequency_score": 88,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Dilemma",
+      "part_of_speech": "noun",
+      "meaning": "A situation requiring a difficult choice between two equally undesirable alternatives.",
+      "simple_explanation": "Stuck choosing between two tricky options where neither feels easy.",
+      "hindi_gloss": "दुविधा / असमंजस",
+      "synonyms": ["predicament", "quandary"],
+      "antonyms": [],
+      "example_sentences": [
+        "Rohan faced a dilemma: accept a higher-paying job far away or stay near family.",
+        "Every weekend brings the pleasant dilemma of which book to read next."
+      ],
+      "mnemonic": "DI (two) + LEMMA (choice/horn) -> caught between two horns.",
+      "usage_note": "Properly involves two choices (not just any ordinary problem).",
+      "emoji": "⚖️",
+      "difficulty": 2,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Consensus",
+      "part_of_speech": "noun",
+      "meaning": "A general agreement among a group of people.",
+      "simple_explanation": "When almost everyone in a group finally agrees on the same decision.",
+      "hindi_gloss": "आम सहमति / सर्वसम्मति",
+      "synonyms": ["agreement", "harmony"],
+      "antonyms": ["disagreement", "discord"],
+      "example_sentences": [
+        "After an hour of discussion, the team reached a consensus on the launch date.",
+        "Scientific consensus shows that regular sleep improves memory."
+      ],
+      "mnemonic": "CON (together) + SENS (feel/think) -> thinking together as one.",
+      "usage_note": "Often confused in spelling: 'con-SEN-sus', not 'concensus'.",
+      "emoji": "🙌",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Veteran",
+      "part_of_speech": "noun",
+      "meaning": "A person who has had long experience in a particular field or service.",
+      "simple_explanation": "Someone deeply experienced after years of doing something.",
+      "hindi_gloss": "अनुभवी व्यक्ति / दिग्गज",
+      "synonyms": ["expert", "old-timer"],
+      "antonyms": ["novice", "rookie"],
+      "example_sentences": [
+        "As a veteran marathon runner, she paced the first five kilometres calmly.",
+        "Young journalists learned editing craft from a veteran newspaper reporter."
+      ],
+      "mnemonic": "VET (old/experienced, from Latin vetus) -> seasoned pro.",
+      "usage_note": "Also used as an adjective ('veteran actor', 'veteran teacher').",
+      "emoji": "🏅",
+      "difficulty": 1,
+      "frequency_score": 89,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Novice",
+      "part_of_speech": "noun",
+      "meaning": "A person new to and inexperienced in a job or situation.",
+      "simple_explanation": "A complete beginner just starting to learn something.",
+      "hindi_gloss": "नौसिखिया / नया सीखने वाला",
+      "synonyms": ["beginner", "rookie"],
+      "antonyms": ["veteran", "expert"],
+      "example_sentences": [
+        "Even a novice baker can follow this three-step bread recipe.",
+        "Do not feel embarrassed to ask questions as a novice on your first week."
+      ],
+      "mnemonic": "NOV (new, like novel/renovate) -> someone brand new.",
+      "usage_note": "Exact opposite of 'veteran' or 'maestro'.",
+      "emoji": "🐣",
+      "difficulty": 1,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "ows",
+      "headword": "Verbatim",
+      "part_of_speech": "adverb / adjective",
+      "meaning": "In exactly the same words as were used originally.",
+      "simple_explanation": "Word for word, without changing a single phrase.",
+      "hindi_gloss": "शब्दशः / हूबहू शब्दों में",
+      "synonyms": ["word-for-word", "literally"],
+      "antonyms": ["paraphrased"],
+      "example_sentences": [
+        "She memorized the whole poem verbatim in a single afternoon.",
+        "The court transcript recorded the witness's statement verbatim."
+      ],
+      "mnemonic": "VERB (word) -> strictly word-for-word.",
+      "usage_note": "Usually an adverb ('quoted verbatim') or before a noun ('verbatim quote').",
+      "emoji": "📝",
+      "difficulty": 2,
+      "frequency_score": 87,
+      "pyq_tags": []
+    }
+  ]
+}

@@ -1,11 +1,15 @@
 from rest_framework import serializers
 
-from practice.constants import DEFAULT_BATCH_COUNT, MAX_BATCH_COUNT, VALID_TRACKS
+from practice.constants import (
+    DEFAULT_BATCH_COUNT,
+    MAX_BATCH_COUNT,
+    VALID_NEXT_TRACKS,
+)
 from practice.models import PracticeQuestion
 
 
 class PracticeNextSerializer(serializers.Serializer):
-    track = serializers.ChoiceField(choices=VALID_TRACKS)
+    track = serializers.ChoiceField(choices=VALID_NEXT_TRACKS)
     count = serializers.IntegerField(
         min_value=1,
         max_value=MAX_BATCH_COUNT,
@@ -19,6 +23,8 @@ class PracticeNextSerializer(serializers.Serializer):
         max_length=100,
     )
     mistakes_only = serializers.BooleanField(required=False, default=False)
+    variety = serializers.BooleanField(required=False, default=False)
+    list_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None)
 
 
 class PracticeAnswerSerializer(serializers.Serializer):

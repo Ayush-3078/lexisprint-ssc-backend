@@ -155,6 +155,27 @@ class TestFsrsService:
         assert res4["streak"]["current"] == 1
         assert res4["streak"]["longest"] == 2
 
+    def test_streak_freeze_earned_at_7_days_and_protects_missed_day(self):
+        from study.services.streak import record_study_activity
+
+        user = User.objects.create_user(email="freeze@example.com", password="StrongSSC!Password9")
+        assert user.streak_freezes == 0
+
+        # Study 7 consecutive IST days -> earns 1 streak freeze
+        base = datetime(2026, 12, 1, 9, 0, tzinfo=IST).astimezone(dt_timezone.utc)
+        for offset in range(7):
+            record_study_activity(user, now_utc=base + timedelta(days=offset))
+        user.refresh_from_db()
+        assert user.current_streak == 7
+        assert user.streak_freezes == 1
+
+        # Miss day 8 (offset=7), study on day 9 (offset=8) -> freeze consumed, streak stays alive at 8
+        record_study_activity(user, now_utc=base + timedelta(days=8))
+        user.refresh_from_db()
+        assert user.current_streak == 8
+        assert user.streak_freezes == 0
+        assert user.streak_freeze_used_on == (base + timedelta(days=7)).astimezone(IST).date()
+
 
 @pytest.mark.django_db
 class TestQueueBuilder:

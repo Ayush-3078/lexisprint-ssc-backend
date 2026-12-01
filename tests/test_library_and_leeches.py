@@ -238,3 +238,123 @@ class TestLibraryAndLeechRehab:
         # Trigram typo still finds Lucid / typo family cleanly
         assert client.get("/api/vocab/items/?q=lucd").status_code == 200
         assert typo.id in {r["id"] for r in resp.json()["results"]}
+
+    def test_create_vocab_item_validation_and_searchability(self):
+        user = User.objects.create_user(email="creator@example.com", password="StrongSSC!Password9")
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        created = client.post(
+            "/api/vocab/items/",
+            {
+                "item_type": "synonym",
+                "headword": "Serene",
+                "part_of_speech": "adjective",
+                "meaning": "Calm, peaceful, and untroubled.",
+                "simple_explanation": "Quietly calm and peaceful without worry.",
+                "hindi_gloss": "शांत",
+                "synonyms": ["calm", "peaceful", "Calm"],
+                "antonyms": ["agitated", "chaotic"],
+                "example_sentences": ["The lake looked serene at dawn."],
+                "mnemonic": "Serene sounds like silence.",
+                "usage_note": "Often describes faces, skies, or quiet places.",
+                "emoji": "🌊",
+                "difficulty": 2,
+            },
+            format="json",
+        )
+        assert created.status_code == 201
+        payload = created.json()
+        assert payload["headword"] == "Serene"
+        assert payload["synonyms"] == ["calm", "peaceful"]
+        assert payload["simple_explanation"] == "Quietly calm and peaceful without worry."
+
+        # Duplicate slug rejected cleanly
+        dup = client.post(
+            "/api/vocab/items/",
+            {
+                "item_type": "synonym",
+                "headword": "serene",
+                "meaning": "Duplicate entry.",
+            },
+            format="json",
+        )
+        assert dup.status_code == 400
+
+        # Overlapping synonym & antonym rejected
+        overlap = client.post(
+            "/api/vocab/items/",
+            {
+                "item_type": "synonym",
+                "headword": "Tranquil",
+                "meaning": "Free from disturbance.",
+                "synonyms": ["quiet"],
+                "antonyms": ["Quiet"],
+            },
+            format="json",
+        )
+        assert overlap.status_code == 400
+
+        # Immediately searchable via Library GET
+        search = client.get("/api/vocab/items/?q=serene")
+        assert search.status_code == 200
+        assert [r["headword"] for r in search.json()["results"]] == ["Serene"]
+
+    def test_word_list_crud_filtering_and_user_isolation(self):
+        user_a = User.objects.create_user(email="lista@example.com", password="StrongSSC!Password9")
+        user_b = User.objects.create_user(email="listb@example.com", password="StrongSSC!Password9")
+        obdurate, obsolete, _twin, idiom = _seed_library_items()
+
+        client_a = APIClient()
+        client_a.force_authenticate(user=user_a)
+        client_b = APIClient()
+        client_b.force_authenticate(user=user_b)
+
+        created = client_a.post(
+            "/api/vocab/lists/",
+            {"name": "Daily Conversation", "description": "Words I want to use this week"},
+            format="json",
+        )
+        assert created.status_code == 201
+        list_id = created.json()["id"]
+
+        # Duplicate name per user rejected
+        dup = client_a.post(
+            "/api/vocab/lists/",
+            {"name": "daily conversation"},
+            format="json",
+        )
+        assert dup.status_code == 400
+
+        # Add & toggle item
+        add1 = client_a.post(
+            f"/api/vocab/lists/{list_id}/items/",
+            {"item_id": obdurate.id, "action": "add"},
+            format="json",
+        )
+        assert add1.status_code == 200
+        assert add1.json()["item_count"] == 1
+        assert obdurate.id in add1.json()["item_ids"]
+
+        client_a.post(
+            f"/api/vocab/lists/{list_id}/items/",
+            {"item_id": idiom.id, "action": "add"},
+            format="json",
+        )
+
+        # Cross-user access blocked with 404
+        assert client_b.post(
+            f"/api/vocab/lists/{list_id}/items/",
+            {"item_id": obsolete.id, "action": "add"},
+            format="json",
+        ).status_code == 404
+        assert client_b.delete(f"/api/vocab/lists/{list_id}/").status_code == 404
+
+        # Filter Library by list_id
+        filtered = client_a.get(f"/api/vocab/items/?list_id={list_id}")
+        assert filtered.status_code == 200
+        assert {r["id"] for r in filtered.json()["results"]} == {obdurate.id, idiom.id}
+
+        # Delete list
+        assert client_a.delete(f"/api/vocab/lists/{list_id}/").status_code == 204
+        assert client_a.get("/api/vocab/lists/").json()["results"] == []

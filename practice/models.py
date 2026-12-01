@@ -82,6 +82,8 @@ class PracticeQuestion(models.Model):
         FIND_ANTONYM = "find_antonym", "Find Antonym"
         OWS_WORD = "ows_word", "One-Word Substitution"
         IDIOM_MEANING = "idiom_meaning", "Idiom Meaning"
+        FILL_BLANK = "fill_blank", "Fill in the Blank"
+        ODD_ONE_OUT = "odd_one_out", "Odd One Out"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

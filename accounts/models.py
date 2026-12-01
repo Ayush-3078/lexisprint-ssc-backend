@@ -55,6 +55,8 @@ class User(AbstractUser):
     current_streak = models.PositiveIntegerField(default=0)
     longest_streak = models.PositiveIntegerField(default=0)
     last_study_date = models.DateField(null=True, blank=True)
+    streak_freezes = models.PositiveSmallIntegerField(default=0)
+    streak_freeze_used_on = models.DateField(null=True, blank=True)
     xp_total = models.PositiveIntegerField(default=0)
 
     USERNAME_FIELD = "email"

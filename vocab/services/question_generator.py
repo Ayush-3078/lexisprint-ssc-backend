@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass, field
 from typing import Sequence
 
@@ -267,6 +268,133 @@ def _build_idiom_question(
     )
 
 
+def _build_fill_blank_question(
+    *,
+    position: int,
+    item: VocabItem,
+    pool: Sequence[VocabItem],
+    rng: random.Random,
+) -> GeneratedQuestion | None:
+    """Build a context fill-in-the-blank MCQ if a literal headword match exists in examples."""
+    hw = item.headword.strip()
+    if not hw:
+        return None
+    sentences = (
+        list(item.example_sentences)
+        if item.example_sentences
+        else ([item.example_sentence] if item.example_sentence else [])
+    )
+    pattern = re.compile(rf"\b{re.escape(hw)}\b", re.IGNORECASE)
+    matching = [s.strip() for s in sentences if s.strip() and pattern.search(s)]
+    if not matching:
+        return None
+
+    chosen_sentence = rng.choice(matching)
+    masked = pattern.sub("_____", chosen_sentence, count=1)
+    correct = hw
+
+    forbidden_lower = {correct.lower()} | {
+        s.strip().lower() for s in (item.synonyms or []) if s.strip()
+    }
+    others = [o for o in pool if o.id != item.id and o.headword.strip()]
+    rng.shuffle(others)
+    item_pos = (item.part_of_speech or "").strip().lower()
+    others.sort(
+        key=lambda o: (
+            bool(item_pos and (o.part_of_speech or "").strip().lower() != item_pos),
+            abs(o.difficulty - item.difficulty),
+        )
+    )
+
+    distractors: list[str] = []
+    note_by_lower: dict[str, str] = {}
+    used_lower = set(forbidden_lower)
+    for other in others:
+        if len(distractors) >= 3:
+            break
+        cand = other.headword.strip()
+        low = cand.lower()
+        if cand and low not in used_lower:
+            distractors.append(cand)
+            used_lower.add(low)
+            note_by_lower[low] = f"Option '{cand}' means: {other.meaning}"
+
+    if len(distractors) < 3:
+        return None
+
+    options = [correct, distractors[0], distractors[1], distractors[2]]
+    rng.shuffle(options)
+    correct_index = options.index(correct)
+    distractor_notes = {
+        str(idx): note_by_lower.get(opt.lower(), "Distractor option.")
+        for idx, opt in enumerate(options)
+        if idx != correct_index
+    }
+    return GeneratedQuestion(
+        position=position,
+        item=item,
+        question_type="fill_blank",
+        prompt=f'Complete the sentence:\n"{masked}"',
+        options=options,
+        correct_index=correct_index,
+        explanation=f"'{correct}' fits cleanly: {chosen_sentence}",
+        distractor_notes=distractor_notes,
+    )
+
+
+def _build_odd_one_out_question(
+    *,
+    position: int,
+    item: VocabItem,
+    rng: random.Random,
+) -> GeneratedQuestion | None:
+    """Build an Odd One Out MCQ with 3 synonyms of `item` and 1 antonym as the odd word."""
+    clean_syn: list[str] = []
+    seen_syn: set[str] = set()
+    for raw in item.synonyms or []:
+        s = raw.strip()
+        if s and s.lower() not in seen_syn and s.lower() != item.headword.strip().lower():
+            seen_syn.add(s.lower())
+            clean_syn.append(s)
+
+    clean_ant: list[str] = []
+    seen_ant: set[str] = set()
+    for raw in item.antonyms or []:
+        a = raw.strip()
+        if a and a.lower() not in seen_syn and a.lower() not in seen_ant:
+            seen_ant.add(a.lower())
+            clean_ant.append(a)
+
+    if len(clean_syn) < 3 or len(clean_ant) < 1:
+        return None
+
+    same_three = rng.sample(clean_syn, 3)
+    odd_word = rng.choice(clean_ant)
+
+    options = [odd_word, *same_three]
+    rng.shuffle(options)
+    correct_index = options.index(odd_word)
+
+    distractor_notes = {
+        str(idx): (
+            f"'{opt}' is a synonym of {item.headword} (similar meaning); "
+            f"'{odd_word}' is the opposite!"
+        )
+        for idx, opt in enumerate(options)
+        if idx != correct_index
+    }
+    return GeneratedQuestion(
+        position=position,
+        item=item,
+        question_type="odd_one_out",
+        prompt=f"Spot the odd one out (does not match {item.headword})",
+        options=options,
+        correct_index=correct_index,
+        explanation=f"'{odd_word}' is an antonym of {item.headword}; the other three share the same sense.",
+        distractor_notes=distractor_notes,
+    )
+
+
 def build_question_for_item(
     *,
     position: int,
@@ -277,6 +405,45 @@ def build_question_for_item(
     prompt_style: str = "quiz",
 ) -> GeneratedQuestion:
     """Build a single 4-option MCQ for `item` and `question_type`."""
+    if question_type == "fill_blank":
+        same_type_pool = [
+            it
+            for it in all_active_items
+            if it.is_active
+            and (
+                it.item_type == item.item_type
+                or (
+                    item.item_type in {VocabItem.ItemType.SYNONYM, VocabItem.ItemType.ANTONYM}
+                    and it.item_type in {VocabItem.ItemType.SYNONYM, VocabItem.ItemType.ANTONYM}
+                )
+            )
+        ]
+        built = _build_fill_blank_question(
+            position=position,
+            item=item,
+            pool=same_type_pool,
+            rng=rng,
+        )
+        if built is not None:
+            return built
+        # Fallback cleanly if example sentence lacks exact headword match
+        fallback_map = {
+            VocabItem.ItemType.SYNONYM: "find_synonym",
+            VocabItem.ItemType.ANTONYM: "find_antonym",
+            VocabItem.ItemType.OWS: "ows_word",
+            VocabItem.ItemType.IDIOM: "idiom_meaning",
+        }
+        question_type = fallback_map.get(item.item_type, "find_synonym")
+
+    if question_type == "odd_one_out":
+        built = _build_odd_one_out_question(position=position, item=item, rng=rng)
+        if built is not None:
+            return built
+        question_type = (
+            "find_antonym"
+            if item.item_type == VocabItem.ItemType.ANTONYM
+            else "find_synonym"
+        )
     if question_type in {"find_synonym", "find_antonym"}:
         word_pool = [
             it

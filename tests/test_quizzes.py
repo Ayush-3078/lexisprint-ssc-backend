@@ -196,7 +196,7 @@ class TestQuizGradingAndApi:
         presets_resp = client.get("/api/quiz/presets/")
         assert presets_resp.status_code == 200
         codes = {p["code"] for p in presets_resp.json()["presets"]}
-        assert codes == {"tier1", "tier2_p1", "tier2_p23"}
+        assert codes == {"everyday", "tier1", "tier2_p1", "tier2_p23"}
 
         start_resp = client.post(
             "/api/quiz/start/",

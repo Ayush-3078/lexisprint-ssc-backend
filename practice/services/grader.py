@@ -34,7 +34,13 @@ def _build_feedback_block(question: PracticeQuestion, selected_index: int | None
     if selected_index is None:
         distractor_explanation = "Marked as 'I don't know'; review the meaning and examples below."
     elif selected_index == question.correct_index:
-        distractor_explanation = f"Correct! '{question.options[question.correct_index]}' matches {item.headword}."
+        ans = question.options[question.correct_index]
+        if question.question_type == PracticeQuestion.QuestionType.FILL_BLANK:
+            distractor_explanation = f"Correct! '{ans}' completes the sentence naturally."
+        elif question.question_type == PracticeQuestion.QuestionType.ODD_ONE_OUT:
+            distractor_explanation = f"Correct! '{ans}' is the odd one out (opposite of {item.headword})."
+        else:
+            distractor_explanation = f"Correct! '{ans}' matches {item.headword}."
     else:
         distractor_explanation = question.distractor_notes.get(
             str(selected_index),
@@ -62,6 +68,8 @@ def _streak_payload(user: User) -> dict[str, Any]:
         "current": user.current_streak,
         "longest": user.longest_streak,
         "last_study_date": user.last_study_date,
+        "freezes": user.streak_freezes,
+        "freeze_used_on": user.streak_freeze_used_on,
     }
 
 

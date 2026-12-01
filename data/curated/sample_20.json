@@ -140,7 +140,14 @@
       "hindi_gloss": "देर रात तक मेहनत करना",
       "synonyms": [],
       "antonyms": [],
-      "example_sentence": "SSC aspirants often burn the midnight oil before Tier 2.",
+      "example_sentence": "Medical interns often burn the midnight oil before their big rounds.",
+      "example_sentences": [
+        "Medical interns often burn the midnight oil before their big rounds.",
+        "She burned the midnight oil to finish painting the mural before morning."
+      ],
+      "simple_explanation": "Staying up very late working or studying.",
+      "usage_note": "Works well for late-night studying, writing, or creative projects.",
+      "emoji": "🕯️",
       "mnemonic": "Studying by an oil lamp past midnight.",
       "difficulty": 1,
       "pyq_tags": []

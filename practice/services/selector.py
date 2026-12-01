@@ -6,6 +6,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Sequence, TypeVar
 
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from accounts.models import User, UserPreference
@@ -16,15 +18,18 @@ from practice.constants import (
     MAX_BATCH_COUNT,
     MIN_POOL_SIZE,
     TRACK_ANTONYMS,
+    TRACK_DAILY,
     TRACK_IDIOMS,
     TRACK_OWS,
     TRACK_SYNONYMS,
+    VALID_NEXT_TRACKS,
     VALID_TRACKS,
     compute_level_info,
 )
 from practice.models import PracticeProgress, PracticeQuestion
+from study.models import UserItemProgress
 from study.services.streak import IST_TZ, ensure_utc, ist_day_bounds
-from vocab.models import VocabItem
+from vocab.models import VocabItem, WordList
 from vocab.services.question_generator import build_question_for_item
 
 T = TypeVar("T")
@@ -130,6 +135,88 @@ def select_from_buckets(
     return chosen
 
 
+def _default_track_for_item(item: VocabItem) -> str | None:
+    if item.item_type == VocabItem.ItemType.OWS and is_item_eligible_for_track(item, TRACK_OWS):
+        return TRACK_OWS
+    if item.item_type == VocabItem.ItemType.IDIOM and is_item_eligible_for_track(item, TRACK_IDIOMS):
+        return TRACK_IDIOMS
+    if item.item_type == VocabItem.ItemType.ANTONYM:
+        if is_item_eligible_for_track(item, TRACK_ANTONYMS):
+            return TRACK_ANTONYMS
+        if is_item_eligible_for_track(item, TRACK_SYNONYMS):
+            return TRACK_SYNONYMS
+    if item.item_type == VocabItem.ItemType.SYNONYM:
+        if is_item_eligible_for_track(item, TRACK_SYNONYMS):
+            return TRACK_SYNONYMS
+        if is_item_eligible_for_track(item, TRACK_ANTONYMS):
+            return TRACK_ANTONYMS
+    return None
+
+
+def _pick_variety_qtype(
+    *,
+    item_track: str,
+    pos: int,
+    variety: bool,
+) -> str:
+    chosen_qtype = QUESTION_TYPE_BY_TRACK[item_track]
+    if variety:
+        if item_track in {TRACK_SYNONYMS, TRACK_ANTONYMS}:
+            if pos % 5 == 2:
+                chosen_qtype = PracticeQuestion.QuestionType.FILL_BLANK
+            elif pos % 5 == 4:
+                chosen_qtype = PracticeQuestion.QuestionType.ODD_ONE_OUT
+        elif pos % 3 == 2:
+            chosen_qtype = PracticeQuestion.QuestionType.FILL_BLANK
+    return chosen_qtype
+
+
+def _persist_practice_pairs(
+    *,
+    user: User,
+    pairs: Sequence[tuple[VocabItem, str]],
+    all_active_items: Sequence[VocabItem],
+    variety: bool,
+    rng: random.Random,
+    progress_by_key: dict[tuple[int, str], PracticeProgress],
+) -> list[PracticeQuestion]:
+    generated = [
+        (
+            item_track,
+            build_question_for_item(
+                position=pos,
+                item=item,
+                question_type=_pick_variety_qtype(
+                    item_track=item_track, pos=pos, variety=variety
+                ),
+                all_active_items=all_active_items,
+                rng=rng,
+                prompt_style="practice",
+            ),
+        )
+        for pos, (item, item_track) in enumerate(pairs, start=1)
+    ]
+    return PracticeQuestion.objects.bulk_create(
+        [
+            PracticeQuestion(
+                user=user,
+                item=gq.item,
+                track=item_track,
+                question_type=gq.question_type,
+                prompt=gq.prompt,
+                options=gq.options,
+                correct_index=gq.correct_index,
+                distractor_notes=gq.distractor_notes,
+                was_mistake_bank=bool(
+                    progress_by_key.get((gq.item.id, item_track))
+                    and progress_by_key[(gq.item.id, item_track)].in_mistake_bank
+                ),
+            )
+            for item_track, gq in generated
+        ]
+    )
+
+
 def generate_practice_batch(
     *,
     user: User,
@@ -137,17 +224,153 @@ def generate_practice_batch(
     count: int = DEFAULT_BATCH_COUNT,
     exclude_ids: Sequence[int] = (),
     mistakes_only: bool = False,
+    variety: bool = False,
+    list_id: int | None = None,
     seed: int | None = None,
 ) -> list[PracticeQuestion]:
-    """Select adaptive items for `track`, generate 4-option MCQs, and store PracticeQuestions."""
-    if track not in VALID_TRACKS:
-        raise ValidationError({"track": [f"Track must be one of {list(VALID_TRACKS)}."]})
+    """Select adaptive items for `track` (or `daily` / `list_id`), generate MCQs, and persist them."""
+    if track not in VALID_NEXT_TRACKS:
+        raise ValidationError({"track": [f"Track must be one of {list(VALID_NEXT_TRACKS)}."]})
 
     if count < 1 or count > MAX_BATCH_COUNT:
         raise ValidationError({"count": [f"count must be between 1 and {MAX_BATCH_COUNT}."]})
 
     rng = random.Random(seed)
     all_active_items = list(VocabItem.objects.filter(is_active=True).order_by("id"))
+    exclude_set = {int(x) for x in exclude_ids}
+
+    # Mode 1: Custom User WordList practice
+    if list_id is not None:
+        wl = get_object_or_404(WordList, pk=list_id, user=user)
+        list_pairs: list[tuple[VocabItem, str]] = []
+        for it in wl.items.filter(is_active=True).order_by("id"):
+            item_track = _default_track_for_item(it)
+            if item_track is not None:
+                list_pairs.append((it, item_track))
+
+        if not list_pairs:
+            raise ValidationError(
+                {"list_id": ["Add at least 1 word to this list before practicing."]}
+            )
+
+        filtered = [pair for pair in list_pairs if pair[0].id not in exclude_set]
+        pool_pairs = filtered if filtered else list_pairs
+        rng.shuffle(pool_pairs)
+        chosen_pairs = pool_pairs[: min(count, len(pool_pairs))]
+
+        all_progress = {
+            (p.item_id, p.track): p
+            for p in PracticeProgress.objects.filter(user=user, item_id__in=[p[0].id for p in chosen_pairs])
+        }
+        return _persist_practice_pairs(
+            user=user,
+            pairs=chosen_pairs,
+            all_active_items=all_active_items,
+            variety=variety,
+            rng=rng,
+            progress_by_key=all_progress,
+        )
+
+    # Mode 2: Unified Daily Mix across tracks (FSRS due + Mistake Bank + diverse tracks)
+    if track == TRACK_DAILY:
+        all_progress = {
+            (p.item_id, p.track): p for p in PracticeProgress.objects.filter(user=user)
+        }
+        now_utc = timezone.now()
+        fsrs_due_ids = set(
+            UserItemProgress.objects.filter(
+                user=user, due__lte=now_utc
+            ).values_list("item_id", flat=True)
+        )
+
+        # Verify overall playable items exist
+        candidates: list[tuple[VocabItem, str]] = []
+        for it in all_active_items:
+            if it.id in exclude_set:
+                continue
+            item_track = _default_track_for_item(it)
+            if item_track is not None:
+                candidates.append((it, item_track))
+
+        if not candidates:
+            for it in all_active_items:
+                item_track = _default_track_for_item(it)
+                if item_track is not None:
+                    candidates.append((it, item_track))
+
+        if len(candidates) < MIN_POOL_SIZE:
+            raise ValidationError(
+                {"track": [f"Need at least {MIN_POOL_SIZE} active words across categories for Daily Mix."]}
+            )
+
+        priority_pairs: list[tuple[VocabItem, str]] = []
+        due_pairs: list[tuple[VocabItem, str]] = []
+        by_track: dict[str, list[tuple[VocabItem, str]]] = defaultdict(list)
+
+        for it, item_track in candidates:
+            prog = all_progress.get((it.id, item_track))
+            if prog and prog.in_mistake_bank:
+                priority_pairs.append((it, item_track))
+            elif it.id in fsrs_due_ids:
+                due_pairs.append((it, item_track))
+            else:
+                by_track[item_track].append((it, item_track))
+
+        rng.shuffle(priority_pairs)
+        rng.shuffle(due_pairs)
+        for track_key in by_track:
+            rng.shuffle(by_track[track_key])
+
+        chosen_pairs: list[tuple[VocabItem, str]] = []
+        seen_ids: set[int] = set()
+
+        def _append_pair(pair: tuple[VocabItem, str]) -> bool:
+            if pair[0].id in seen_ids:
+                return False
+            seen_ids.add(pair[0].id)
+            chosen_pairs.append(pair)
+            return True
+
+        # Up to 2 Mistake Bank + up to 2 FSRS due items first
+        for pair in priority_pairs[:2]:
+            if len(chosen_pairs) < count:
+                _append_pair(pair)
+        for pair in due_pairs[:2]:
+            if len(chosen_pairs) < count:
+                _append_pair(pair)
+
+        # Round-robin across all 4 tracks for genuine daily variety
+        track_cursor = {t: 0 for t in VALID_TRACKS}
+        progressed = True
+        while len(chosen_pairs) < count and progressed:
+            progressed = False
+            for t in VALID_TRACKS:
+                if len(chosen_pairs) >= count:
+                    break
+                pool = by_track.get(t, [])
+                while track_cursor[t] < len(pool):
+                    candidate = pool[track_cursor[t]]
+                    track_cursor[t] += 1
+                    if _append_pair(candidate):
+                        progressed = True
+                        break
+
+        # Top up with any remaining due/mistake items if needed
+        for pair in priority_pairs + due_pairs:
+            if len(chosen_pairs) >= count:
+                break
+            _append_pair(pair)
+
+        return _persist_practice_pairs(
+            user=user,
+            pairs=chosen_pairs,
+            all_active_items=all_active_items,
+            variety=variety,
+            rng=rng,
+            progress_by_key=all_progress,
+        )
+
+    # Mode 3: Single category track (existing behavior preserved)
     track_pool = [it for it in all_active_items if is_item_eligible_for_track(it, track)]
 
     if len(track_pool) < MIN_POOL_SIZE:
@@ -233,39 +456,15 @@ def generate_practice_batch(
             rng,
         )
 
-    qtype = QUESTION_TYPE_BY_TRACK[track]
-    generated = [
-        build_question_for_item(
-            position=pos,
-            item=item,
-            question_type=qtype,
-            all_active_items=all_active_items,
-            rng=rng,
-            prompt_style="practice",
-        )
-        for pos, item in enumerate(selected_items, start=1)
-    ]
-
-    questions = PracticeQuestion.objects.bulk_create(
-        [
-            PracticeQuestion(
-                user=user,
-                item=gq.item,
-                track=track,
-                question_type=gq.question_type,
-                prompt=gq.prompt,
-                options=gq.options,
-                correct_index=gq.correct_index,
-                distractor_notes=gq.distractor_notes,
-                was_mistake_bank=bool(
-                    progress_by_item.get(gq.item.id)
-                    and progress_by_item[gq.item.id].in_mistake_bank
-                ),
-            )
-            for gq in generated
-        ]
+    progress_by_key = {(item_id, track): p for item_id, p in progress_by_item.items()}
+    return _persist_practice_pairs(
+        user=user,
+        pairs=[(item, track) for item in selected_items],
+        all_active_items=all_active_items,
+        variety=variety,
+        rng=rng,
+        progress_by_key=progress_by_key,
     )
-    return questions
 
 
 def compute_track_summaries(user: User) -> list[dict[str, Any]]:
@@ -425,6 +624,8 @@ def build_practice_home(user: User, *, now: datetime | None = None) -> dict[str,
             "current": user.current_streak,
             "longest": user.longest_streak,
             "last_study_date": user.last_study_date,
+            "freezes": user.streak_freezes,
+            "freeze_used_on": user.streak_freeze_used_on,
         },
         "week_activity": week_activity,
         "tracks": tracks,

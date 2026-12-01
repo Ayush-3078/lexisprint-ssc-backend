@@ -404,3 +404,100 @@ class TestPracticeMasteryXpStreakAndApi:
         assert not PracticeQuestion.objects.filter(pk=batch[0].id).exists()
         assert PracticeQuestion.objects.filter(pk=batch[1].id).exists()
         assert PracticeQuestion.objects.filter(pk=batch[2].id).exists()
+
+    def test_variety_fill_blank_and_odd_one_out_generation_and_grading(self):
+        words, _idioms, _ows = _seed_practice_pool()
+        # Ensure at least one word has 3+ synonyms so odd_one_out can trigger cleanly
+        words[0].synonyms = ["psyn0a", "psyn0b", "psyn0c"]
+        words[0].save()
+
+        user = User.objects.create_user(email="variety@example.com", password="StrongSSC!Password9")
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        resp = client.post(
+            "/api/practice/next/",
+            {"track": "synonyms", "count": 5, "variety": True},
+            format="json",
+        )
+        assert resp.status_code == 200
+        q_list = resp.json()["questions"]
+        assert len(q_list) == 5
+
+        qtypes = [q["question_type"] for q in q_list]
+        assert "find_synonym" in qtypes
+        assert "fill_blank" in qtypes
+
+        # Verify fill_blank prompt blanks out headword & grades cleanly
+        fill_q = next(q for q in q_list if q["question_type"] == "fill_blank")
+        assert "_____" in fill_q["prompt"]
+        pq = PracticeQuestion.objects.get(pk=fill_q["id"])
+        assert pq.options[pq.correct_index].lower() == pq.item.headword.lower()
+
+        ans = client.post(
+            "/api/practice/answer/",
+            {"question_id": fill_q["id"], "selected_index": pq.correct_index, "time_ms": 1100},
+            format="json",
+        )
+        assert ans.status_code == 200
+        assert ans.json()["correct"] is True
+        assert "completes the sentence naturally" in ans.json()["feedback"]["distractor_explanation"]
+
+        # Verify odd_one_out directly on word with 3+ synonyms & 1+ antonym
+        from vocab.services.question_generator import build_question_for_item
+
+        odd_gq = build_question_for_item(
+            position=1,
+            item=words[0],
+            question_type="odd_one_out",
+            all_active_items=words,
+            rng=random.Random(12),
+            prompt_style="practice",
+        )
+        assert odd_gq.question_type == "odd_one_out"
+        assert odd_gq.options[odd_gq.correct_index] in words[0].antonyms
+        for idx, opt in enumerate(odd_gq.options):
+            if idx != odd_gq.correct_index:
+                assert opt in words[0].synonyms
+
+    def test_daily_mix_and_custom_word_list_practice(self):
+        from vocab.models import WordList
+
+        words, idioms, _ows = _seed_practice_pool()
+        user = User.objects.create_user(email="dailymix@example.com", password="StrongSSC!Password9")
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        daily_resp = client.post(
+            "/api/practice/next/",
+            {"track": "daily", "count": 6, "variety": True},
+            format="json",
+        )
+        assert daily_resp.status_code == 200
+        qs = daily_resp.json()["questions"]
+        assert len(qs) == 6
+        tracks_seen = {q["track"] for q in qs}
+        assert len(tracks_seen) >= 2
+
+        # Answer one Daily Mix question cleanly
+        q0 = PracticeQuestion.objects.get(pk=qs[0]["id"])
+        ans = client.post(
+            "/api/practice/answer/",
+            {"question_id": q0.id, "selected_index": q0.correct_index, "time_ms": 900},
+            format="json",
+        )
+        assert ans.status_code == 200
+        assert ans.json()["correct"] is True
+
+        # Custom WordList practice
+        wl = WordList.objects.create(user=user, name="My Weekend Focus")
+        wl.items.add(words[0], idioms[0])
+        list_resp = client.post(
+            "/api/practice/next/",
+            {"track": "daily", "count": 5, "list_id": wl.id, "variety": True},
+            format="json",
+        )
+        assert list_resp.status_code == 200
+        list_qs = list_resp.json()["questions"]
+        assert len(list_qs) == 2
+        assert {q["item_id"] for q in list_qs} == {words[0].id, idioms[0].id}

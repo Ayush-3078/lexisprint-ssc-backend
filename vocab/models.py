@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 
 
 class VocabItem(models.Model):
@@ -140,3 +142,31 @@ class ItemPyqTag(models.Model):
         if self.shift:
             parts.append(self.shift)
         return " ".join(parts)
+
+
+class WordList(models.Model):
+    """User-curated personal vocabulary list / collection."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="word_lists",
+    )
+    name = models.CharField(max_length=80)
+    description = models.CharField(max_length=240, blank=True, default="")
+    items = models.ManyToManyField(VocabItem, related_name="word_lists", blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                "user",
+                Lower("name"),
+                name="uq_vocab_wordlist_user_name_ci",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user.email} | {self.name}"

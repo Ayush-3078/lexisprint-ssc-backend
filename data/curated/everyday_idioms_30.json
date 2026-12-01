@@ -1,0 +1,461 @@
+{
+  "_note": "24 high-utility everyday idioms & phrases with plain-English explanations, natural examples, origins/mnemonics, and emojis.",
+  "items": [
+    {
+      "item_type": "idiom",
+      "headword": "Piece of cake",
+      "meaning": "Something very easy to do or accomplish.",
+      "simple_explanation": "Super easy and effortless, no sweat at all.",
+      "hindi_gloss": "बहुत आसान काम",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "After a month of daily practice, the five-minute quiz felt like a piece of cake.",
+        "Setting up the wireless printer was a piece of cake once I scanned the QR code."
+      ],
+      "mnemonic": "Eating a slice of cake takes zero effort.",
+      "usage_note": "Casual conversational idiom; avoid in formal essays.",
+      "emoji": "🍰",
+      "difficulty": 1,
+      "frequency_score": 98,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Spill the beans",
+      "meaning": "To reveal secret or confidential information, often accidentally.",
+      "simple_explanation": "To accidentally (or eagerly) give away a secret.",
+      "hindi_gloss": "राज़ खोल देना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Don't spill the beans about the surprise birthday dinner before Friday.",
+        "Her excited smile almost spilled the beans before we even opened the gift."
+      ],
+      "mnemonic": "Ancient Greek voting used coloured beans in a jar—knocking it over revealed the count.",
+      "usage_note": "Similar to 'let the cat out of the bag'.",
+      "emoji": "🫘",
+      "difficulty": 1,
+      "frequency_score": 97,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Hit the sack",
+      "meaning": "To go to bed in order to sleep.",
+      "simple_explanation": "To head to bed because you're tired.",
+      "hindi_gloss": "सोने जाना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "It is past midnight—let's hit the sack and finish early tomorrow.",
+        "After hiking all afternoon, everyone hit the sack by nine."
+      ],
+      "mnemonic": "Old mattresses were literally sacks stuffed with hay or straw.",
+      "usage_note": "Also heard as 'hit the hay'. Very common in everyday speech.",
+      "emoji": "🛏️",
+      "difficulty": 1,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Blessing in disguise",
+      "meaning": "A misfortune or setback that unexpectedly brings good results later.",
+      "simple_explanation": "Something that looks unlucky at first, but turns out to help you later.",
+      "hindi_gloss": "छिपा हुआ वरदान",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Missing that bus was a blessing in disguise because I met an old friend at the café.",
+        "Losing the small contract pushed them to build a much stronger product."
+      ],
+      "mnemonic": "Good luck wearing a disguise so you don't recognize it at first.",
+      "usage_note": "Always carries a positive hindsight twist.",
+      "emoji": "🎭",
+      "difficulty": 1,
+      "frequency_score": 96,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Cost an arm and a leg",
+      "meaning": "To be extremely expensive.",
+      "simple_explanation": "Way too pricey—costs a fortune.",
+      "hindi_gloss": "बहुत महँगा पड़ना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Flying out during holiday week can cost an arm and a leg.",
+        "Repairing the vintage camera lens cost an arm and a leg."
+      ],
+      "mnemonic": "An exaggeration: paying so much it feels like giving up a limb.",
+      "usage_note": "Informal hyperbole for high prices.",
+      "emoji": "💸",
+      "difficulty": 1,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Call it a day",
+      "meaning": "To decide to stop working for the rest of the day.",
+      "simple_explanation": "To wrap up work and stop for today.",
+      "hindi_gloss": "आज का काम समाप्त करना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "We have fixed every bug on the list—let's call it a day and celebrate.",
+        "After painting three walls, she decided to call it a day before sunset."
+      ],
+      "mnemonic": "Declaring the workday officially finished.",
+      "usage_note": "If you stop permanently or long-term at night, people sometimes say 'call it a night'.",
+      "emoji": "🌇",
+      "difficulty": 1,
+      "frequency_score": 96,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Get out of hand",
+      "meaning": "To become impossible to control or manage.",
+      "simple_explanation": "To spin out of control before you can stop it.",
+      "hindi_gloss": "हाथ से निकल जाना / बेकाबू होना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "A playful snowball fight quickly got out of hand when twenty people joined.",
+        "Keep a weekly budget so small subscriptions don't get out of hand."
+      ],
+      "mnemonic": "Like a horse's reins slipping right out of your hands.",
+      "usage_note": "Opposite is 'keep things in hand' or 'under control'.",
+      "emoji": "🐎",
+      "difficulty": 1,
+      "frequency_score": 93,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Break a leg",
+      "meaning": "A friendly way of wishing someone good luck, especially before a performance.",
+      "simple_explanation": "Good luck! Said warmly before a talk, play, or big moment.",
+      "hindi_gloss": "शुभकामनाएँ (मंच से पहले)",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "\"Break a leg!\" her teammates whispered right before she walked onto the stage.",
+        "You have rehearsed every slide cleanly—go break a leg!"
+      ],
+      "mnemonic": "Theater superstition thought saying 'good luck' directly jinxed actors.",
+      "usage_note": "Literal words sound harsh, so remember it is 100% positive!",
+      "emoji": "🎬",
+      "difficulty": 2,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "On the same page",
+      "meaning": "Sharing the same understanding or agreement about a plan.",
+      "simple_explanation": "Everyone understands and agrees on what is happening.",
+      "hindi_gloss": "एकमत होना / एक ही बात समझना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Let's spend five minutes aligning notes so the whole group is on the same page.",
+        "Having a clear checklist keeps designers and developers on the same page."
+      ],
+      "mnemonic": "Like a choir or class reading from the exact same page of a book.",
+      "usage_note": "Very popular in team communication and daily work.",
+      "emoji": "📖",
+      "difficulty": 1,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "The ball is in your court",
+      "meaning": "It is now your responsibility to make the next move or decision.",
+      "simple_explanation": "Your turn to act or decide next.",
+      "hindi_gloss": "अब फैसला आपके हाथ में है",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "We sent the updated offer yesterday, so the ball is in their court now.",
+        "I have shared all three options—the ball is in your court."
+      ],
+      "mnemonic": "From tennis: once you hit the ball over the net, the opponent must return it.",
+      "usage_note": "Polite way to say 'we're waiting on your reply/decision'.",
+      "emoji": "🎾",
+      "difficulty": 1,
+      "frequency_score": 93,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Pull someone's leg",
+      "meaning": "To joke with or tease someone playfully.",
+      "simple_explanation": "Just joking around or gently teasing someone.",
+      "hindi_gloss": "मज़ाक करना / टाँग खींचना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Relax, he didn't actually lose the car keys—he was just pulling your leg!",
+        "Stop pulling my leg and tell me how fast you really finished the run."
+      ],
+      "mnemonic": "Playfully tripping someone's leg as a harmless prank.",
+      "usage_note": "Almost always used in continuous tense ('pulling your leg').",
+      "emoji": "😜",
+      "difficulty": 1,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Better late than never",
+      "meaning": "It is better for someone or something to arrive late than not at all.",
+      "simple_explanation": "Finishing or arriving behind schedule still beats never showing up.",
+      "hindi_gloss": "देर आए दुरुस्त आए",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "He started learning piano at forty—better late than never!",
+        "Her thank-you note arrived a month after the party, but better late than never."
+      ],
+      "mnemonic": "Self-explanatory proverb praising action over giving up.",
+      "usage_note": "Classic encouraging expression in everyday speech.",
+      "emoji": "🕰️",
+      "difficulty": 1,
+      "frequency_score": 95,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Miss the boat",
+      "meaning": "To lose an opportunity by being too slow or late.",
+      "simple_explanation": "To act too late and miss out on a great chance.",
+      "hindi_gloss": "सुनहरा मौका गँवा देना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Concert tickets sold out by noon, so we missed the boat on front-row seats.",
+        "Apply before Friday if you do not want to miss the boat on the workshop."
+      ],
+      "mnemonic": "Arriving at the dock after the ferry has already sailed away.",
+      "usage_note": "Also heard as 'miss the bus' in British/Indian English.",
+      "emoji": "⛵",
+      "difficulty": 1,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "See eye to eye",
+      "meaning": "To agree completely with someone on a subject.",
+      "simple_explanation": "To share the exact same opinion or view as someone else.",
+      "hindi_gloss": "पूरी तरह सहमत होना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Even close friends do not see eye to eye on every movie.",
+        "Both coaches saw eye to eye on focusing on fitness first."
+      ],
+      "mnemonic": "Looking straight across at someone at the same level.",
+      "usage_note": "Often used in negatives: 'don't always see eye to eye'.",
+      "emoji": "👀",
+      "difficulty": 1,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Through thick and thin",
+      "meaning": "Under all circumstances, both good times and hard times.",
+      "simple_explanation": "Sticking together faithfully in both easy days and tough times.",
+      "hindi_gloss": "सुख-दुख में साथ निभाना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "True friends stand beside you through thick and thin.",
+        "That little bakery survived through thick and thin for fifty years."
+      ],
+      "mnemonic": "Walking together through thick woods and thin clearings.",
+      "usage_note": "Highlights loyalty and endurance.",
+      "emoji": "🌲",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Cut someone some slack",
+      "meaning": "To treat someone less strictly or judge them more gently.",
+      "simple_explanation": "Go a little easier on someone and give them room to breathe.",
+      "hindi_gloss": "थोड़ी नरमी बरतना / छूट देना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "It is his first week at the clinic, so cut him some slack while he learns the ropes.",
+        "Cut yourself some slack when you miss a single workout after a long week."
+      ],
+      "mnemonic": "Loosening a tight rope ('slack') so it isn't pulling so hard.",
+      "usage_note": "Warm everyday phrase for showing patience.",
+      "emoji": "🪢",
+      "difficulty": 2,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Go the extra mile",
+      "meaning": "To make more effort than is expected of you.",
+      "simple_explanation": "Putting in extra care and effort beyond the bare minimum.",
+      "hindi_gloss": "उम्मीद से बढ़कर मेहनत करना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "The hotel staff went the extra mile by packing early breakfast for our train.",
+        "Small touches like handwritten notes show you went the extra mile."
+      ],
+      "mnemonic": "Walking one more mile even after reaching the required distance.",
+      "usage_note": "Positive idiom common in service, teamwork, and habits.",
+      "emoji": "🥾",
+      "difficulty": 1,
+      "frequency_score": 94,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Sit on the fence",
+      "meaning": "To avoid taking sides or making a clear decision.",
+      "simple_explanation": "Staying neutral because you can't decide which side to pick.",
+      "hindi_gloss": "तटस्थ रहना / फैसला न ले पाना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "You cannot sit on the fence forever—eventually we have to pick a venue.",
+        "Most reviewers sat on the fence until the second episode aired."
+      ],
+      "mnemonic": "Sitting perched on top of a fence instead of stepping into either yard.",
+      "usage_note": "Someone who avoids choosing is called a 'fence-sitter'.",
+      "emoji": "🚧",
+      "difficulty": 2,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Steal someone's thunder",
+      "meaning": "To take attention or praise away from someone else's achievement.",
+      "simple_explanation": "Taking the spotlight when it was supposed to be someone else's big moment.",
+      "hindi_gloss": "किसी और का श्रेय या ध्यान छीन लेना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Announcing your own promotion at your sister's graduation dinner steals her thunder.",
+        "A surprise guest almost stole the host's thunder halfway through the show."
+      ],
+      "mnemonic": "An 18th-century playwright invented a thunder machine—and a rival theater copied his machine!",
+      "usage_note": "Usually carries mild disapproval.",
+      "emoji": "🌩️",
+      "difficulty": 2,
+      "frequency_score": 88,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Jump on the bandwagon",
+      "meaning": "To join an activity or trend simply because it has become popular.",
+      "simple_explanation": "Following a popular craze just because everyone else is doing it.",
+      "hindi_gloss": "भीड़ के साथ चल पड़ना / ट्रेंड में शामिल होना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "Once matcha lattes went viral, every café jumped on the bandwagon.",
+        "Invest in skills you genuinely care about rather than jumping on every bandwagon."
+      ],
+      "mnemonic": "Parade wagons carrying loud bands attracted crowds to hop aboard.",
+      "usage_note": "Neutral-to-slightly skeptical about sudden fads.",
+      "emoji": "🎺",
+      "difficulty": 2,
+      "frequency_score": 89,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Bark up the wrong tree",
+      "meaning": "To pursue a mistaken course of action or accuse the wrong person.",
+      "simple_explanation": "Blaming the wrong person or looking in the completely wrong place.",
+      "hindi_gloss": "गलत दिशा में प्रयास करना / गलत व्यक्ति पर शक करना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "If you think I ate the last cookie, you're barking up the wrong tree!",
+        "Fixing the monitor cable was barking up the wrong tree—the laptop was unplugged."
+      ],
+      "mnemonic": "Hunting dogs barking at the base of an empty tree after the animal jumped away.",
+      "usage_note": "Very expressive when clearing up a misunderstanding.",
+      "emoji": "🐕",
+      "difficulty": 2,
+      "frequency_score": 91,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Cry over spilled milk",
+      "meaning": "To waste time regretting something that cannot be undone.",
+      "simple_explanation": "Feeling upset about a past mistake that you can't change anymore.",
+      "hindi_gloss": "अब पछताए होत क्या (बीती बात पर रोना)",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "The glass broke, so sweep it up—there is no use crying over spilled milk.",
+        "Instead of crying over spilled milk, focus on tomorrow's match."
+      ],
+      "mnemonic": "Once milk spills onto the floor, you cannot pour it back into the jug.",
+      "usage_note": "Almost always phrased as 'no use / don't cry over spilled milk'.",
+      "emoji": "🥛",
+      "difficulty": 1,
+      "frequency_score": 92,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "Wrap your head around something",
+      "meaning": "To understand something complicated or surprising.",
+      "simple_explanation": "To finally make sense of a tricky or surprising idea.",
+      "hindi_gloss": "किसी कठिन बात को समझ पाना",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "It took me three tries to wrap my head around how spaced repetition works.",
+        "She still could not wrap her head around winning first prize."
+      ],
+      "mnemonic": "Mentally circling an idea from every angle until it clicks.",
+      "usage_note": "Natural conversational phrase; 'get your head around' is equally common.",
+      "emoji": "🧠",
+      "difficulty": 2,
+      "frequency_score": 90,
+      "pyq_tags": []
+    },
+    {
+      "item_type": "idiom",
+      "headword": "By and large",
+      "meaning": "On the whole; generally speaking.",
+      "simple_explanation": "Mostly or overall, taking everything into account.",
+      "hindi_gloss": "कुल मिलाकर / सामान्य तौर पर",
+      "synonyms": [],
+      "antonyms": [],
+      "example_sentences": [
+        "By and large, winter mornings here are crisp and sunny.",
+        "Despite a bumpy start, the community event was by and large a success."
+      ],
+      "mnemonic": "Old sailing term: sailing both 'by' (into the wind) and 'large' (with the wind).",
+      "usage_note": "Clean transition phrase useful in writing and speaking.",
+      "emoji": "🧭",
+      "difficulty": 2,
+      "frequency_score": 89,
+      "pyq_tags": []
+    }
+  ]
+}

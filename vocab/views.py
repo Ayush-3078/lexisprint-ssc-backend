@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.postgres.search import TrigramSimilarity
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Case, F, Func, IntegerField, Prefetch, Q, TextField, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -12,7 +13,13 @@ from rest_framework.views import APIView
 
 from study.models import UserItemProgress
 from study.serializers import PyqTagSerializer
-from vocab.models import VocabItem
+from vocab.models import VocabItem, WordList
+from vocab.serializers import (
+    VocabItemCreateSerializer,
+    WordListCreateSerializer,
+    WordListItemMutateSerializer,
+)
+from vocab.services.importer import make_vocab_slug
 
 
 def _serialize_user_progress(progress: UserItemProgress | None) -> dict | None:
@@ -83,6 +90,7 @@ class VocabItemListView(APIView):
         bookmarked = _parse_bool_param(request.query_params.get("bookmarked"), "bookmarked")
         leech = _parse_bool_param(request.query_params.get("leech"), "leech")
         pyq = request.query_params.get("pyq", "").strip()
+        list_id_raw = request.query_params.get("list_id", "").strip()
 
         user_progress_prefetch = Prefetch(
             "user_progress",
@@ -94,6 +102,14 @@ class VocabItemListView(APIView):
             VocabItem.objects.filter(is_active=True)
             .prefetch_related("pyq_tags", user_progress_prefetch)
         )
+
+        if list_id_raw:
+            try:
+                list_id = int(list_id_raw)
+            except ValueError as exc:
+                raise ValidationError({"list_id": ["list_id must be an integer."]}) from exc
+            word_list = get_object_or_404(WordList, pk=list_id, user=request.user)
+            qs = qs.filter(word_lists=word_list)
 
         if item_type and item_type != "all":
             if item_type not in set(VocabItem.ItemType.values):
@@ -189,6 +205,46 @@ class VocabItemListView(APIView):
             status=status.HTTP_200_OK,
         )
 
+    def post(self, request: Request) -> Response:
+        serializer = VocabItemCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        slug = make_vocab_slug(data["headword"], data["item_type"])
+        if not slug:
+            raise ValidationError({"headword": ["Headword must contain valid characters."]})
+        if VocabItem.objects.filter(slug=slug).exists():
+            raise ValidationError(
+                {"headword": ["This word already exists in that category."]}
+            )
+
+        sentences = data["example_sentences"]
+        item = VocabItem(
+            item_type=data["item_type"],
+            headword=data["headword"],
+            slug=slug,
+            part_of_speech=data["part_of_speech"],
+            meaning=data["meaning"],
+            simple_explanation=data["simple_explanation"],
+            hindi_gloss=data["hindi_gloss"],
+            synonyms=data["synonyms"],
+            antonyms=data["antonyms"],
+            example_sentence=sentences[0] if sentences else "",
+            example_sentences=sentences,
+            mnemonic=data["mnemonic"],
+            usage_note=data["usage_note"],
+            emoji=data["emoji"],
+            difficulty=data["difficulty"],
+            is_active=True,
+        )
+        try:
+            item.full_clean()
+        except DjangoValidationError as exc:
+            raise ValidationError(exc.message_dict) from exc
+        item.save()
+        item.current_user_progress = []
+        return Response(_serialize_vocab_item(item), status=status.HTTP_201_CREATED)
+
 
 class VocabItemDetailView(APIView):
     permission_classes = [IsAuthenticated]
@@ -229,3 +285,70 @@ class VocabItemDetailView(APIView):
         payload = _serialize_vocab_item(item)
         payload["related_items"] = related_data
         return Response(payload, status=status.HTTP_200_OK)
+
+
+def _serialize_word_list(wl: WordList) -> dict:
+    item_ids = list(wl.items.filter(is_active=True).values_list("id", flat=True))
+    return {
+        "id": wl.id,
+        "name": wl.name,
+        "description": wl.description,
+        "item_count": len(item_ids),
+        "item_ids": item_ids,
+        "created_at": wl.created_at,
+        "updated_at": wl.updated_at,
+    }
+
+
+class WordListCollectionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        lists = WordList.objects.filter(user=request.user).prefetch_related("items")
+        return Response(
+            {"results": [_serialize_word_list(wl) for wl in lists]},
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request: Request) -> Response:
+        serializer = WordListCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        name = serializer.validated_data["name"].strip()
+        if WordList.objects.filter(user=request.user, name__iexact=name).exists():
+            raise ValidationError({"name": ["You already have a word list with this name."]})
+
+        wl = WordList.objects.create(
+            user=request.user,
+            name=name,
+            description=serializer.validated_data["description"].strip(),
+        )
+        return Response(_serialize_word_list(wl), status=status.HTTP_201_CREATED)
+
+
+class WordListDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request: Request, list_id: int) -> Response:
+        wl = get_object_or_404(WordList, pk=list_id, user=request.user)
+        wl.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WordListItemsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, list_id: int) -> Response:
+        wl = get_object_or_404(WordList, pk=list_id, user=request.user)
+        serializer = WordListItemMutateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        item = get_object_or_404(
+            VocabItem, pk=serializer.validated_data["item_id"], is_active=True
+        )
+        action = serializer.validated_data["action"]
+        exists = wl.items.filter(pk=item.pk).exists()
+        if action == "add" or (action == "toggle" and not exists):
+            wl.items.add(item)
+        elif action == "remove" or (action == "toggle" and exists):
+            wl.items.remove(item)
+        wl.save(update_fields=["updated_at"])
+        return Response(_serialize_word_list(wl), status=status.HTTP_200_OK)

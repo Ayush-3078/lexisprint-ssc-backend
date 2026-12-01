@@ -55,6 +55,8 @@ class PracticeNextView(APIView):
             count=data.get("count", DEFAULT_BATCH_COUNT),
             exclude_ids=data.get("exclude_ids", []),
             mistakes_only=data.get("mistakes_only", False),
+            variety=data.get("variety", False),
+            list_id=data.get("list_id"),
         )
         return Response(
             {
