@@ -51,7 +51,7 @@ class TestFsrsService:
         r3 = review_item(user=user, item=item, rating=3, reaction_ms=2000, now=t2)
         assert r3["scheduled_days"] > first_review_interval
 
-        # Review Again -> increments lapses and shortens next due interval
+        # Review Again on a graduated Review card -> increments lapses and shortens next due interval
         t3 = r3["due"] + timedelta(hours=1)
         r4 = review_item(user=user, item=item, rating=1, reaction_ms=4000, now=t3)
         assert r4["lapses"] == 1
@@ -75,18 +75,53 @@ class TestFsrsService:
         log2 = ReviewLog.objects.get(user=user, item=item2)
         assert log2.reaction_ms == 0
 
-    def test_leech_flagged_at_three_lapses(self):
-        user = User.objects.create_user(email="leech@example.com", password="StrongSSC!Password9")
+    def test_learning_agains_do_not_increment_lapses_or_flag_leech(self):
+        user = User.objects.create_user(email="learn_again@example.com", password="StrongSSC!Password9")
         item = _make_item(4)
         t = datetime(2026, 12, 1, 10, 0, tzinfo=IST).astimezone(dt_timezone.utc)
 
         r1 = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=t)
-        assert r1["is_leech"] is False
         r2 = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=t + timedelta(minutes=2))
-        assert r2["is_leech"] is False
         r3 = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=t + timedelta(minutes=4))
-        assert r3["lapses"] == 3
-        assert r3["is_leech"] is True
+        assert r1["lapses"] == 0
+        assert r2["lapses"] == 0
+        assert r3["lapses"] == 0
+        assert r3["is_leech"] is False
+
+    def test_review_lapses_flag_leech_at_three(self):
+        user = User.objects.create_user(email="leech@example.com", password="StrongSSC!Password9")
+        item = _make_item(14)
+        t = datetime(2026, 12, 1, 10, 0, tzinfo=IST).astimezone(dt_timezone.utc)
+
+        # Graduate card from Learning -> Review
+        r = review_item(user=user, item=item, rating=3, reaction_ms=2000, now=t)
+        r = review_item(user=user, item=item, rating=3, reaction_ms=2000, now=r["due"] + timedelta(minutes=1))
+        assert r["state"] == 2  # State.Review
+
+        # Lapse 1 from Review -> enters Relearning
+        r = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=r["due"] + timedelta(hours=1))
+        assert r["state"] == 3  # State.Relearning
+        assert r["lapses"] == 1
+        assert r["is_leech"] is False
+
+        # Again while still in Relearning must NOT increment lapses
+        r = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=r["due"] + timedelta(minutes=1))
+        assert r["state"] == 3
+        assert r["lapses"] == 1
+
+        # Re-graduate to Review, then Lapse 2
+        r = review_item(user=user, item=item, rating=3, reaction_ms=2000, now=r["due"] + timedelta(minutes=1))
+        assert r["state"] == 2
+        r = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=r["due"] + timedelta(hours=1))
+        assert r["lapses"] == 2
+        assert r["is_leech"] is False
+
+        # Re-graduate to Review, then Lapse 3 -> flagged as leech
+        r = review_item(user=user, item=item, rating=3, reaction_ms=2000, now=r["due"] + timedelta(minutes=1))
+        assert r["state"] == 2
+        r = review_item(user=user, item=item, rating=1, reaction_ms=3000, now=r["due"] + timedelta(hours=1))
+        assert r["lapses"] == 3
+        assert r["is_leech"] is True
 
     def test_inactive_item_cannot_be_reviewed(self):
         user = User.objects.create_user(email="inact@example.com", password="StrongSSC!Password9")

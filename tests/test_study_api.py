@@ -102,7 +102,7 @@ class TestStudyApi:
         assert bad_rating.status_code == 400
         assert bad_rating.json()["error"]["code"] == "validation_error"
 
-        # Valid review -> 200
+        # Valid review on unseen (Learning) card -> 200, lapses stays 0
         r1 = client.post(
             "/api/study/review/",
             {"item_id": items[0].id, "rating": 1, "reaction_ms": 1800},
@@ -110,7 +110,7 @@ class TestStudyApi:
             HTTP_X_CSRFTOKEN=csrf_token,
         )
         assert r1.status_code == 200
-        assert r1.json()["lapses"] == 1
+        assert r1.json()["lapses"] == 0
 
         # Early review allowed (e.g. re-inserting 'Again' card in same session)
         r2 = client.post(

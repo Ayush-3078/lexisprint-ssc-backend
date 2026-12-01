@@ -196,7 +196,7 @@ def review_item(
     progress.reps = new_reps
     progress.avg_reaction_ms = ((progress.avg_reaction_ms * old_reps) + clamped_ms) // new_reps
 
-    if effective_rating == Rating.Again.value:
+    if effective_rating == Rating.Again.value and state_before == State.Review.value:
         progress.lapses += 1
     if progress.lapses >= LEECH_LAPSE_THRESHOLD:
         progress.is_leech = True
