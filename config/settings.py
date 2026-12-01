@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     "vocab",
     "study",
     "quizzes",
+    "analytics",
 ]
 
 AUTH_USER_MODEL = "accounts.User"

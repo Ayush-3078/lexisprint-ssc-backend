@@ -7,5 +7,6 @@ urlpatterns = [
     path("api/study/", include("study.urls")),
     path("api/quiz/", include("quizzes.urls")),
     path("api/vocab/", include("vocab.urls")),
+    path("api/analytics/", include("analytics.urls")),
     path("api/", include("api.urls")),
 ]

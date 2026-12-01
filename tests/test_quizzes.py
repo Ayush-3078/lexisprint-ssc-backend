@@ -104,7 +104,66 @@ class TestQuizGenerator:
                 assert all(d.lower() not in ants_lower for d in distractors)
                 assert sum(1 for d in distractors if d.lower() in syns_lower) <= 1
 
-    def test_insufficient_pool_raises_400_validation_error(self):
+    def test_generator_excludes_overlapping_synonyms_from_distractors(self):
+        # Target item has synonym "shared_syn", and another word also lists "shared_syn"
+        target = VocabItem.objects.create(
+            item_type="synonym",
+            headword="TargetWord",
+            slug="targetword-syn",
+            meaning="Target meaning",
+            synonyms=["correct_syn", "shared_syn"],
+            antonyms=["trap_ant_1", "trap_ant_2"],
+            example_sentence="Target sentence.",
+            difficulty=2,
+        )
+        VocabItem.objects.create(
+            item_type="synonym",
+            headword="Other1",
+            slug="other1-syn",
+            meaning="Other1 meaning",
+            synonyms=["shared_syn", "valid_dist_1"],
+            antonyms=["valid_dist_2"],
+            example_sentence="Other1 sentence.",
+            difficulty=2,
+        )
+        VocabItem.objects.create(
+            item_type="antonym",
+            headword="Other2",
+            slug="other2-ant",
+            meaning="Other2 meaning",
+            synonyms=["valid_dist_3"],
+            antonyms=["valid_dist_4"],
+            example_sentence="Other2 sentence.",
+            difficulty=2,
+        )
+        VocabItem.objects.create(
+            item_type="synonym",
+            headword="Other3",
+            slug="other3-syn",
+            meaning="Other3 meaning",
+            synonyms=["valid_dist_5"],
+            antonyms=["valid_dist_6"],
+            example_sentence="Other3 sentence.",
+            difficulty=2,
+        )
+        all_items = list(VocabItem.objects.all())
+        for seed in range(10):
+            qs = generate_questions(
+                target_items=[target],
+                all_active_items=all_items,
+                question_count=1,
+                mode_label="synonyms",
+                seed=seed,
+            )
+            q = qs[0]
+            distractors_lower = {
+                opt.lower() for idx, opt in enumerate(q.options) if idx != q.correct_index
+            }
+            assert "shared_syn" not in distractors_lower
+            assert "correct_syn" not in distractors_lower
+            assert sum(1 for d in distractors_lower if d in {"trap_ant_1", "trap_ant_2"}) <= 1
+
+    def test_insufficient_pool_returns_400_via_api(self):
         words, idioms = _seed_quiz_pool()
         with pytest.raises(ValidationError):
             generate_questions(
@@ -113,6 +172,17 @@ class TestQuizGenerator:
                 question_count=10,
                 mode_label="idioms",
             )
+
+        user = User.objects.create_user(email="pool400@example.com", password="StrongSSC!Password9")
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(
+            "/api/quiz/start/",
+            {"preset_code": "tier1", "mode": "idioms", "question_count": 10},
+            format="json",
+        )
+        assert resp.status_code == 400
+        assert resp.json()["error"]["code"] == "validation_error"
 
 
 @pytest.mark.django_db
@@ -137,7 +207,14 @@ class TestQuizGradingAndApi:
         payload = start_resp.json()
         assert len(payload["questions"]) == 6
 
-        forbidden_keys = {"correct_index", "is_correct", "explanation", "distractor_notes"}
+        forbidden_keys = {
+            "correct_index",
+            "correct_option",
+            "correct_answer",
+            "is_correct",
+            "explanation",
+            "distractor_notes",
+        }
         assert forbidden_keys.isdisjoint(_recursive_keys(payload))
 
         # In-progress GET also leaks nothing
@@ -271,3 +348,49 @@ class TestQuizGradingAndApi:
             {"question_id": q0.id, "selected_index": 0, "time_spent_ms": 100},
             format="json",
         ).status_code == 404
+
+    def test_late_submit_grades_only_answers_saved_before_deadline(self):
+        _seed_quiz_pool()
+        user = User.objects.create_user(email="latesub@example.com", password="StrongSSC!Password9")
+        preset = QuizPreset.objects.get(code="tier1")
+
+        # Started 60s ago with 30s limit -> deadline was 30s ago (past 5s grace)
+        now_ts = timezone.now()
+        started_at = now_ts - timedelta(seconds=60)
+        session = start_quiz_session(
+            user=user,
+            preset=preset,
+            mode="mixed",
+            question_count=3,
+            seconds_per_question=10,
+            seed=21,
+            now=started_at,
+        )
+        qs = list(session.questions.order_by("position"))
+
+        # q0 answered BEFORE deadline; q1 saved/timestamped AFTER deadline+grace cutoff
+        save_quiz_answer(
+            session=session,
+            question_id=qs[0].id,
+            selected_index=qs[0].correct_index,
+            time_spent_ms=1000,
+            now=started_at + timedelta(seconds=10),
+        )
+        qs[1].selected_index = (qs[1].correct_index + 1) % 4
+        qs[1].time_spent_ms = 900
+        qs[1].answered_at = session.deadline_at + timedelta(seconds=20)
+        qs[1].save(update_fields=["selected_index", "time_spent_ms", "answered_at"])
+
+        client = APIClient()
+        client.force_authenticate(user=user)
+        resp = client.post(f"/api/quiz/{session.id}/submit/")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["status"] == "expired"
+        assert data["correct_count"] == 1
+        assert data["wrong_count"] == 0
+        assert data["skipped_count"] == 2
+        assert data["score"] == 2.0
+        # Post-cutoff answer on q1 was cleared
+        assert data["questions"][1]["selected_index"] is None
+        assert data["questions"][1]["is_correct"] is None

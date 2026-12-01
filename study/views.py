@@ -11,6 +11,7 @@ from study.serializers import PyqTagSerializer, ReviewSubmitSerializer
 from study.services.fsrs_service import (
     build_queue,
     get_study_summary,
+    reset_item_progress,
     review_item,
     toggle_bookmark,
 )
@@ -30,8 +31,8 @@ class StudyQueueView(APIView):
             raise ValidationError({"limit": ["limit must be between 1 and 100."]})
 
         raw_mode = request.query_params.get("mode", "").strip().lower() or None
-        if raw_mode is not None and raw_mode not in {"leech", "bookmarked"}:
-            raise ValidationError({"mode": ["mode must be 'leech' or 'bookmarked'."]})
+        if raw_mode is not None and raw_mode not in {"leech", "bookmarked", "weak"}:
+            raise ValidationError({"mode": ["mode must be 'leech', 'bookmarked', or 'weak'."]})
 
         queue = build_queue(request.user, limit=limit, mode=raw_mode)
 
@@ -97,6 +98,18 @@ class StudyBookmarkToggleView(APIView):
         is_bookmarked = toggle_bookmark(request.user, item)
         return Response(
             {"item_id": item.id, "is_bookmarked": is_bookmarked},
+            status=status.HTTP_200_OK,
+        )
+
+
+class StudyItemResetView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, item_id: int) -> Response:
+        item = get_object_or_404(VocabItem, pk=item_id, is_active=True)
+        reset_item_progress(request.user, item)
+        return Response(
+            {"item_id": item.id, "reset": True, "user_progress": None},
             status=status.HTTP_200_OK,
         )
 

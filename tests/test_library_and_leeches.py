@@ -160,3 +160,81 @@ class TestLibraryAndLeechRehab:
         assert leeches_list.json()["count"] == 1
         assert leeches_list.json()["results"][0]["headword"] == "Obdurate"
         assert leeches_list.json()["results"][0]["lapses"] == 3
+
+    def test_library_ranking_exact_prefix_substring_trigram_and_all_filters(
+        self, django_assert_max_num_queries
+    ):
+        user = User.objects.create_user(email="rank@example.com", password="StrongSSC!Password9")
+        exact = VocabItem.objects.create(
+            item_type="synonym",
+            headword="Lucid",
+            slug="lucid-syn",
+            meaning="Clear and easy to understand.",
+            synonyms=["clear", "transparent"],
+            antonyms=["obscure"],
+            example_sentence="A lucid explanation.",
+            difficulty=2,
+        )
+        prefix = VocabItem.objects.create(
+            item_type="synonym",
+            headword="Lucidity",
+            slug="lucidity-syn",
+            meaning="Clarity of expression.",
+            synonyms=["clarity"],
+            antonyms=["confusion"],
+            example_sentence="Write with lucidity.",
+            difficulty=4,
+        )
+        substr = VocabItem.objects.create(
+            item_type="antonym",
+            headword="Pellucid",
+            slug="pellucid-ant",
+            meaning="Translucently clear.",
+            synonyms=["lucid", "limpid"],
+            antonyms=["muddy"],
+            example_sentence="Pellucid water.",
+            difficulty=5,
+        )
+        typo = VocabItem.objects.create(
+            item_type="synonym",
+            headword="Lucidness",
+            slug="lucidness-syn",
+            meaning="Quality of being easy to follow.",
+            synonyms=["brightness"],
+            antonyms=["darkness"],
+            example_sentence="Lucidness helps.",
+            difficulty=3,
+        )
+        ItemPyqTag.objects.create(item=exact, exam="SSC CGL", year=2022, tier="Tier-1")
+        ItemPyqTag.objects.create(item=exact, exam="SSC CGL", year=2022, tier="Tier-2")
+        UserItemProgress.objects.create(user=user, item=exact, is_bookmarked=True, is_leech=False)
+        UserItemProgress.objects.create(user=user, item=substr, is_bookmarked=False, is_leech=True, lapses=3)
+
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        with django_assert_max_num_queries(8):
+            resp = client.get("/api/vocab/items/?q=lucid")
+        assert resp.status_code == 200
+        headwords = [r["headword"] for r in resp.json()["results"]]
+        assert headwords[0] == "Lucid"
+        assert headwords[1] in {"Lucidity", "Lucidness"}
+        assert headwords.index("Lucid") < headwords.index("Lucidity") < headwords.index("Pellucid")
+
+        # q + duplicate-year PYQ filter combined
+        combo = client.get("/api/vocab/items/?q=lucid&pyq=2022&bookmarked=true&difficulty=2")
+        assert combo.status_code == 200
+        assert combo.json()["count"] == 1
+        assert combo.json()["results"][0]["id"] == exact.id
+
+        # Negated filters + type filter
+        non_leech_ant = client.get("/api/vocab/items/?type=antonym&leech=false&bookmarked=false")
+        assert non_leech_ant.status_code == 200
+        assert non_leech_ant.json()["count"] == 0
+        leech_ant = client.get("/api/vocab/items/?type=antonym&leech=true")
+        assert leech_ant.status_code == 200
+        assert [r["id"] for r in leech_ant.json()["results"]] == [substr.id]
+
+        # Trigram typo still finds Lucid / typo family cleanly
+        assert client.get("/api/vocab/items/?q=lucd").status_code == 200
+        assert typo.id in {r["id"] for r in resp.json()["results"]}

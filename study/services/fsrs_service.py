@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 
 from accounts.models import User, UserPreference
 from study.models import ReviewLog, UserItemProgress
+from study.services.weakness import get_weak_item_ids
 from vocab.models import VocabItem
 
 IST_TZ = ZoneInfo("Asia/Kolkata")
@@ -270,20 +271,19 @@ def build_queue(
     pref = _get_user_preference(user)
     capped_limit = max(1, min(100, int(limit)))
 
-    if mode in {"leech", "bookmarked"}:
-        filter_kwargs = {"is_leech": True} if mode == "leech" else {"is_bookmarked": True}
-        rows = list(
-            UserItemProgress.objects.filter(
+    if mode in {"leech", "bookmarked", "weak"}:
+        if mode == "leech":
+            progress_qs = UserItemProgress.objects.filter(
                 user=user,
                 item__is_active=True,
-                **filter_kwargs,
+                is_leech=True,
             )
-            .select_related("item")
-            .prefetch_related("item__pyq_tags")
-            .order_by("-lapses", "due", "id")[:capped_limit]
-        )
-        cards = _interleave_cards(
-            [
+            rows = list(
+                progress_qs.select_related("item")
+                .prefetch_related("item__pyq_tags")
+                .order_by("-lapses", "due", "id")[:capped_limit]
+            )
+            queue_candidates = [
                 QueueCard(
                     item=row.item,
                     is_bookmarked=row.is_bookmarked,
@@ -291,7 +291,53 @@ def build_queue(
                 )
                 for row in rows
             ]
-        )
+        elif mode == "bookmarked":
+            rows = list(
+                UserItemProgress.objects.filter(
+                    user=user,
+                    item__is_active=True,
+                    is_bookmarked=True,
+                )
+                .select_related("item")
+                .prefetch_related("item__pyq_tags")
+                .order_by("-lapses", "due", "id")[:capped_limit]
+            )
+            queue_candidates = [
+                QueueCard(
+                    item=row.item,
+                    is_bookmarked=row.is_bookmarked,
+                    is_new=(row.last_review is None),
+                )
+                for row in rows
+            ]
+        else:
+            weak_ids = get_weak_item_ids(user)
+            progress_map = {
+                p.item_id: p
+                for p in UserItemProgress.objects.filter(
+                    user=user, item_id__in=weak_ids
+                ).select_related("item")
+            }
+            weak_items = list(
+                VocabItem.objects.filter(id__in=weak_ids, is_active=True)
+                .prefetch_related("pyq_tags")[:capped_limit]
+            )
+            weak_items.sort(
+                key=lambda it: (
+                    -(progress_map[it.id].lapses if it.id in progress_map else 0),
+                    it.id,
+                )
+            )
+            queue_candidates = [
+                QueueCard(
+                    item=it,
+                    is_bookmarked=bool(progress_map.get(it.id) and progress_map[it.id].is_bookmarked),
+                    is_new=(it.id not in progress_map or progress_map[it.id].last_review is None),
+                )
+                for it in weak_items
+            ]
+
+        cards = _interleave_cards(queue_candidates)
         due_count = sum(1 for c in cards if not c.is_new)
         new_count = sum(1 for c in cards if c.is_new)
         return StudyQueueResult(
@@ -428,3 +474,10 @@ def toggle_bookmark(user: User, item: VocabItem) -> bool:
     progress.is_bookmarked = not progress.is_bookmarked
     progress.save(update_fields=["is_bookmarked", "updated_at"])
     return progress.is_bookmarked
+
+
+@transaction.atomic
+def reset_item_progress(user: User, item: VocabItem) -> bool:
+    """Reset FSRS scheduling progress, lapses, and leech flag for a single item."""
+    deleted_count, _ = UserItemProgress.objects.filter(user=user, item=item).delete()
+    return deleted_count > 0
