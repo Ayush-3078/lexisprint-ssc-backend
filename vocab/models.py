@@ -9,6 +9,8 @@ from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
 
+from vocab.utils import build_search_text
+
 
 class VocabItem(models.Model):
     """Core vocabulary or idiom entry aligned to SSC CGL exam patterns."""
@@ -55,6 +57,7 @@ class VocabItem(models.Model):
     )
     frequency_score = models.PositiveIntegerField(default=50)
     cluster_slug = models.SlugField(max_length=120, blank=True, default="")
+    search_text = models.TextField(blank=True, default="")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -69,6 +72,11 @@ class VocabItem(models.Model):
             GinIndex(
                 fields=["meaning"],
                 name="idx_vocab_meaning_trgm",
+                opclasses=["gin_trgm_ops"],
+            ),
+            GinIndex(
+                fields=["search_text"],
+                name="idx_vocab_search_text_trgm",
                 opclasses=["gin_trgm_ops"],
             ),
             models.Index(fields=["item_type"], name="idx_vocab_item_type"),
@@ -101,6 +109,22 @@ class VocabItem(models.Model):
             )
         if self.emoji and len(self.emoji.strip()) > 4:
             raise ValidationError({"emoji": "Emoji cue must be at most 4 characters."})
+
+    def save(self, *args, **kwargs) -> None:
+        self.search_text = build_search_text(
+            headword=self.headword,
+            meaning=self.meaning,
+            hindi_gloss=self.hindi_gloss,
+            synonyms=self.synonyms,
+            antonyms=self.antonyms,
+        )
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None:
+            uf = set(update_fields)
+            if uf & {"headword", "meaning", "hindi_gloss", "synonyms", "antonyms"}:
+                uf.add("search_text")
+                kwargs["update_fields"] = list(uf)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.headword} ({self.item_type})"

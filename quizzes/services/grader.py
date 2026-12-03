@@ -15,36 +15,45 @@ from study.models import UserItemProgress
 from study.services.streak import record_study_activity
 from study.services.weakness import get_weak_item_ids
 from vocab.models import VocabItem
+from vocab.services.question_generator import fetch_bounded_distractor_pool
 
 SUBMISSION_GRACE_SECONDS = 5
 MAX_QUESTION_COUNT = 50
 
 
-def _select_target_items(user: User, mode: str, allowed_types: list[str]) -> list[VocabItem]:
+def _select_target_items(
+    user: User,
+    mode: str,
+    allowed_types: list[str],
+    *,
+    limit: int = 80,
+    seed: int | None = None,
+) -> list[VocabItem]:
     base_qs = VocabItem.objects.filter(is_active=True)
+    order_col = "id" if seed is not None else "?"
 
     if mode == QuizSession.Mode.MIXED:
         types = [t for t in allowed_types if t in QUIZ_SUPPORTED_TYPES]
-        return list(base_qs.filter(item_type__in=types))
+        return list(base_qs.filter(item_type__in=types).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.SYNONYMS:
-        return list(base_qs.filter(item_type=VocabItem.ItemType.SYNONYM))
+        return list(base_qs.filter(item_type=VocabItem.ItemType.SYNONYM).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.ANTONYMS:
-        return list(base_qs.filter(item_type=VocabItem.ItemType.ANTONYM))
+        return list(base_qs.filter(item_type=VocabItem.ItemType.ANTONYM).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.IDIOMS:
-        return list(base_qs.filter(item_type=VocabItem.ItemType.IDIOM))
+        return list(base_qs.filter(item_type=VocabItem.ItemType.IDIOM).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.BOOKMARKED:
         ids = UserItemProgress.objects.filter(
             user=user, is_bookmarked=True
         ).values_list("item_id", flat=True)
-        return list(base_qs.filter(id__in=ids))
+        return list(base_qs.filter(id__in=ids).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.LEECHES:
         ids = UserItemProgress.objects.filter(
             user=user, is_leech=True
         ).values_list("item_id", flat=True)
-        return list(base_qs.filter(id__in=ids))
+        return list(base_qs.filter(id__in=ids).order_by(order_col)[:limit])
     if mode == QuizSession.Mode.WEAK:
         weak_ids = get_weak_item_ids(user)
-        return list(base_qs.filter(id__in=weak_ids))
+        return list(base_qs.filter(id__in=weak_ids).order_by(order_col)[:limit])
 
     raise ValidationError({"mode": [f"Unsupported quiz mode '{mode}'."]})
 
@@ -75,12 +84,23 @@ def start_quiz_session(
             {"seconds_per_question": ["seconds_per_question must be between 5 and 120."]}
         )
 
-    target_items = _select_target_items(user, mode, list(preset.allowed_item_types or []))
-    all_active_items = list(VocabItem.objects.filter(is_active=True))
+    target_limit = max(resolved_count * 3, 60)
+    target_items = _select_target_items(
+        user,
+        mode,
+        list(preset.allowed_item_types or []),
+        limit=target_limit,
+        seed=seed,
+    )
+    distractor_pool = fetch_bounded_distractor_pool(
+        target_items,
+        limit=60,
+        seed=seed,
+    )
 
     generated = generate_questions(
         target_items=target_items,
-        all_active_items=all_active_items,
+        all_active_items=distractor_pool,
         question_count=resolved_count,
         mode_label=mode,
         seed=seed,

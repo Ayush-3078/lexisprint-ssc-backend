@@ -11,11 +11,12 @@ from django.utils import timezone
 from fsrs import Card, Rating, Scheduler, State
 from rest_framework.exceptions import ValidationError
 
-from accounts.models import User, UserPreference
+from accounts.models import DEFAULT_FOCUS_TRACKS, LearnerProfile, User, UserPreference
 from study.models import ReviewLog, UserItemProgress
 from study.services.streak import IST_TZ, ensure_utc, ist_day_bounds, record_study_activity
 from study.services.weakness import get_weak_item_ids
 from vocab.models import VocabItem
+from vocab.utils import normalize_headword
 
 MAX_REACTION_MS = 120_000
 SPEED_GATE_THRESHOLD_MS = 10_000
@@ -229,6 +230,23 @@ def review_item(
     }
 
 
+def _dedupe_queue_cards(
+    cards: list[QueueCard],
+    seen_norms: set[str] | None = None,
+) -> list[QueueCard]:
+    """Ensure a study queue never emits two items with the same normalized headword."""
+    seen = seen_norms if seen_norms is not None else set()
+    unique: list[QueueCard] = []
+    for card in cards:
+        norm = normalize_headword(card.item.headword)
+        if norm and norm in seen:
+            continue
+        if norm:
+            seen.add(norm)
+        unique.append(card)
+    return unique
+
+
 def _new_remaining_today(user: User, pref: UserPreference, now_utc: datetime) -> int:
     day_start_utc, day_end_utc, _ = _ist_day_bounds(now_utc)
     first_reviewed_today = UserItemProgress.objects.filter(
@@ -317,7 +335,7 @@ def build_queue(
                 for it in weak_items
             ]
 
-        cards = _interleave_cards(queue_candidates)
+        cards = _interleave_cards(_dedupe_queue_cards(queue_candidates))
         due_count = sum(1 for c in cards if not c.is_new)
         new_count = sum(1 for c in cards if c.is_new)
         return StudyQueueResult(
@@ -340,15 +358,19 @@ def build_queue(
     )
     due_total = due_qs.count()
     due_progress_rows = list(due_qs[:capped_limit])
+    seen_norms: set[str] = set()
     due_cards = _interleave_cards(
-        [
-            QueueCard(
-                item=row.item,
-                is_bookmarked=row.is_bookmarked,
-                is_new=False,
-            )
-            for row in due_progress_rows
-        ]
+        _dedupe_queue_cards(
+            [
+                QueueCard(
+                    item=row.item,
+                    is_bookmarked=row.is_bookmarked,
+                    is_new=False,
+                )
+                for row in due_progress_rows
+            ],
+            seen_norms=seen_norms,
+        )
     )
 
     new_remaining = _new_remaining_today(user, pref, now_utc)
@@ -362,7 +384,7 @@ def build_queue(
             last_review__isnull=False,
         ).values_list("item_id", flat=True)
 
-        candidate_limit = max(new_fetch_limit * 4, 60)
+        candidate_limit = max(new_fetch_limit * 5, 80)
         candidate_items = list(
             VocabItem.objects.filter(is_active=True)
             .exclude(id__in=reviewed_item_ids)
@@ -370,12 +392,44 @@ def build_queue(
             .order_by("-frequency_score", "difficulty", "id")[:candidate_limit]
         )
 
+        # Give extra priority to the learner's selected focus tracks & comfort level
+        profile, _ = LearnerProfile.objects.get_or_create(
+            user=user,
+            defaults={"focus_tracks": list(DEFAULT_FOCUS_TRACKS)},
+        )
+        track_to_type = {
+            "synonyms": VocabItem.ItemType.SYNONYM,
+            "antonyms": VocabItem.ItemType.ANTONYM,
+            "idioms": VocabItem.ItemType.IDIOM,
+            "ows": VocabItem.ItemType.OWS,
+        }
+        focus_types = {track_to_type[t] for t in profile.get_focus_tracks() if t in track_to_type}
+        if 0 < len(focus_types) < 4:
+            target_diff = (
+                1
+                if profile.current_level == LearnerProfile.CurrentLevel.BEGINNER
+                else 4
+                if profile.current_level == LearnerProfile.CurrentLevel.ADVANCED
+                else 2
+            )
+            candidate_items.sort(
+                key=lambda it: (
+                    0 if it.item_type in focus_types else 1,
+                    abs(int(it.difficulty or 2) - target_diff),
+                    -float(it.frequency_score or 0),
+                    it.id,
+                )
+            )
+
         due_tail_types = [c.item.item_type for c in due_cards[-MAX_CONSECUTIVE_SAME_TYPE:]]
         interleaved_candidates = _interleave_cards(
-            [
-                QueueCard(item=it, is_bookmarked=False, is_new=True)
-                for it in candidate_items
-            ],
+            _dedupe_queue_cards(
+                [
+                    QueueCard(item=it, is_bookmarked=False, is_new=True)
+                    for it in candidate_items
+                ],
+                seen_norms=seen_norms,
+            ),
             prefix_types=due_tail_types,
         )[:new_fetch_limit]
 

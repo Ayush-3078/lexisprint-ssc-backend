@@ -6,11 +6,12 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Any, Sequence, TypeVar
 
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from accounts.models import User, UserPreference
+from accounts.models import DEFAULT_FOCUS_TRACKS, LearnerProfile, User, UserPreference
 from practice.constants import (
     ACCURACY_WINDOW,
     BUCKET_WEIGHTS,
@@ -30,7 +31,11 @@ from practice.models import PracticeProgress, PracticeQuestion
 from study.models import UserItemProgress
 from study.services.streak import IST_TZ, ensure_utc, ist_day_bounds
 from vocab.models import VocabItem, WordList
-from vocab.services.question_generator import build_question_for_item
+from vocab.services.question_generator import (
+    build_question_for_item,
+    fetch_bounded_distractor_pool,
+)
+from vocab.utils import normalize_headword
 
 T = TypeVar("T")
 
@@ -99,6 +104,7 @@ def select_from_buckets(
     quotas = _largest_remainder_quotas(count, BUCKET_WEIGHTS)
     chosen: list[T] = []
     chosen_ids: set[int] = set()
+    chosen_norms: set[str] = set()
 
     def _take(bucket_name: str, limit: int) -> None:
         pool = working[bucket_name]
@@ -108,8 +114,14 @@ def select_from_buckets(
             cid = getattr(candidate, "id", id(candidate))
             if cid in chosen_ids:
                 continue
+            hw = getattr(candidate, "headword", None)
+            norm = normalize_headword(hw) if isinstance(hw, str) and hw else None
+            if norm and norm in chosen_norms:
+                continue
             chosen.append(candidate)
             chosen_ids.add(cid)
+            if norm:
+                chosen_norms.add(norm)
             taken += 1
 
     # Pass 1: primary weighted quotas
@@ -217,6 +229,45 @@ def _persist_practice_pairs(
     )
 
 
+def _track_eligible_queryset(track: str):
+    qs = VocabItem.objects.filter(is_active=True)
+    if track == TRACK_SYNONYMS:
+        return qs.filter(
+            item_type__in=[VocabItem.ItemType.SYNONYM, VocabItem.ItemType.ANTONYM]
+        ).exclude(synonyms=[])
+    if track == TRACK_ANTONYMS:
+        return qs.filter(
+            item_type__in=[VocabItem.ItemType.SYNONYM, VocabItem.ItemType.ANTONYM]
+        ).exclude(antonyms=[])
+    if track == TRACK_OWS:
+        return qs.filter(item_type=VocabItem.ItemType.OWS).exclude(meaning="")
+    if track == TRACK_IDIOMS:
+        return qs.filter(item_type=VocabItem.ItemType.IDIOM).exclude(meaning="")
+    return qs.none()
+
+
+def _dedupe_pairs_by_headword(
+    pairs: Sequence[tuple[VocabItem, str]],
+    limit: int,
+) -> list[tuple[VocabItem, str]]:
+    chosen: list[tuple[VocabItem, str]] = []
+    seen_ids: set[int] = set()
+    seen_norms: set[str] = set()
+    for it, tr in pairs:
+        if it.id in seen_ids:
+            continue
+        norm = normalize_headword(it.headword)
+        if norm and norm in seen_norms:
+            continue
+        seen_ids.add(it.id)
+        if norm:
+            seen_norms.add(norm)
+        chosen.append((it, tr))
+        if len(chosen) >= limit:
+            break
+    return chosen
+
+
 def generate_practice_batch(
     *,
     user: User,
@@ -236,14 +287,14 @@ def generate_practice_batch(
         raise ValidationError({"count": [f"count must be between 1 and {MAX_BATCH_COUNT}."]})
 
     rng = random.Random(seed)
-    all_active_items = list(VocabItem.objects.filter(is_active=True).order_by("id"))
+    order_col = "id" if seed is not None else "?"
     exclude_set = {int(x) for x in exclude_ids}
 
-    # Mode 1: Custom User WordList practice
+    # Mode 1: Custom User WordList practice (bounded SQL slice)
     if list_id is not None:
         wl = get_object_or_404(WordList, pk=list_id, user=user)
         list_pairs: list[tuple[VocabItem, str]] = []
-        for it in wl.items.filter(is_active=True).order_by("id"):
+        for it in wl.items.filter(is_active=True).order_by("id")[: max(count * 4, 60)]:
             item_track = _default_track_for_item(it)
             if item_track is not None:
                 list_pairs.append((it, item_track))
@@ -256,47 +307,77 @@ def generate_practice_batch(
         filtered = [pair for pair in list_pairs if pair[0].id not in exclude_set]
         pool_pairs = filtered if filtered else list_pairs
         rng.shuffle(pool_pairs)
-        chosen_pairs = pool_pairs[: min(count, len(pool_pairs))]
+        chosen_pairs = _dedupe_pairs_by_headword(pool_pairs, count)
 
         all_progress = {
             (p.item_id, p.track): p
             for p in PracticeProgress.objects.filter(user=user, item_id__in=[p[0].id for p in chosen_pairs])
         }
+        distractor_pool = fetch_bounded_distractor_pool(
+            [p[0] for p in chosen_pairs], limit=60, seed=seed
+        )
         return _persist_practice_pairs(
             user=user,
             pairs=chosen_pairs,
-            all_active_items=all_active_items,
+            all_active_items=distractor_pool,
             variety=variety,
             rng=rng,
             progress_by_key=all_progress,
         )
 
-    # Mode 2: Unified Daily Mix across tracks (FSRS due + Mistake Bank + diverse tracks)
+    # Mode 2: Unified Daily Mix across tracks (bounded SQL queries per track + priority IDs)
     if track == TRACK_DAILY:
         all_progress = {
             (p.item_id, p.track): p for p in PracticeProgress.objects.filter(user=user)
         }
+        profile, _ = LearnerProfile.objects.get_or_create(
+            user=user,
+            defaults={"focus_tracks": list(DEFAULT_FOCUS_TRACKS)},
+        )
+        focus_tracks = profile.get_focus_tracks()
+        focus_set = set(focus_tracks)
+        current_level = profile.current_level
+
         now_utc = timezone.now()
         fsrs_due_ids = set(
             UserItemProgress.objects.filter(
                 user=user, due__lte=now_utc
             ).values_list("item_id", flat=True)
         )
+        mistake_item_ids = {
+            item_id for (item_id, _t), prog in all_progress.items() if prog.in_mistake_bank
+        }
+        priority_id_set = (fsrs_due_ids | mistake_item_ids) - exclude_set
 
-        # Verify overall playable items exist
+        bounded_items_by_id: dict[int, VocabItem] = {}
+        if priority_id_set:
+            for it in VocabItem.objects.filter(
+                is_active=True, id__in=sorted(priority_id_set)[:40]
+            ).order_by("id"):
+                bounded_items_by_id[it.id] = it
+
+        per_type_limit = max(count * 4, 25)
+        for itype in (
+            VocabItem.ItemType.SYNONYM,
+            VocabItem.ItemType.ANTONYM,
+            VocabItem.ItemType.OWS,
+            VocabItem.ItemType.IDIOM,
+        ):
+            qs = VocabItem.objects.filter(is_active=True, item_type=itype)
+            if exclude_set:
+                qs = qs.exclude(id__in=exclude_set)
+            for it in qs.order_by(order_col)[:per_type_limit]:
+                bounded_items_by_id[it.id] = it
+
+        if not bounded_items_by_id and exclude_set:
+            for it in VocabItem.objects.filter(is_active=True).order_by(order_col)[:30]:
+                bounded_items_by_id[it.id] = it
+
         candidates: list[tuple[VocabItem, str]] = []
-        for it in all_active_items:
-            if it.id in exclude_set:
-                continue
+        for it in bounded_items_by_id.values():
             item_track = _default_track_for_item(it)
             if item_track is not None:
                 candidates.append((it, item_track))
-
-        if not candidates:
-            for it in all_active_items:
-                item_track = _default_track_for_item(it)
-                if item_track is not None:
-                    candidates.append((it, item_track))
 
         if len(candidates) < MIN_POOL_SIZE:
             raise ValidationError(
@@ -318,20 +399,35 @@ def generate_practice_batch(
 
         rng.shuffle(priority_pairs)
         rng.shuffle(due_pairs)
+        priority_pairs.sort(key=lambda pair: 0 if pair[1] in focus_set else 1)
+        due_pairs.sort(key=lambda pair: 0 if pair[1] in focus_set else 1)
+
+        def _level_distance(item: VocabItem) -> int:
+            diff = int(getattr(item, "difficulty", 2) or 2)
+            if current_level == LearnerProfile.CurrentLevel.BEGINNER:
+                return abs(diff - 1)
+            if current_level == LearnerProfile.CurrentLevel.ADVANCED:
+                return abs(diff - 4)
+            return abs(diff - 2)
+
         for track_key in by_track:
             rng.shuffle(by_track[track_key])
+            by_track[track_key].sort(key=lambda pair: _level_distance(pair[0]))
 
         chosen_pairs: list[tuple[VocabItem, str]] = []
         seen_ids: set[int] = set()
+        seen_norms: set[str] = set()
 
         def _append_pair(pair: tuple[VocabItem, str]) -> bool:
-            if pair[0].id in seen_ids:
+            norm = normalize_headword(pair[0].headword)
+            if pair[0].id in seen_ids or (norm and norm in seen_norms):
                 return False
             seen_ids.add(pair[0].id)
+            if norm:
+                seen_norms.add(norm)
             chosen_pairs.append(pair)
             return True
 
-        # Up to 2 Mistake Bank + up to 2 FSRS due items first
         for pair in priority_pairs[:2]:
             if len(chosen_pairs) < count:
                 _append_pair(pair)
@@ -339,12 +435,15 @@ def generate_practice_batch(
             if len(chosen_pairs) < count:
                 _append_pair(pair)
 
-        # Round-robin across all 4 tracks for genuine daily variety
+        ordered_focus = [t for t in VALID_TRACKS if t in focus_set]
+        ordered_other = [t for t in VALID_TRACKS if t not in focus_set]
+        weighted_cycle = (ordered_focus * 3 + ordered_other) if ordered_other else list(VALID_TRACKS)
+
         track_cursor = {t: 0 for t in VALID_TRACKS}
         progressed = True
         while len(chosen_pairs) < count and progressed:
             progressed = False
-            for t in VALID_TRACKS:
+            for t in weighted_cycle:
                 if len(chosen_pairs) >= count:
                     break
                 pool = by_track.get(t, [])
@@ -355,26 +454,29 @@ def generate_practice_batch(
                         progressed = True
                         break
 
-        # Top up with any remaining due/mistake items if needed
         for pair in priority_pairs + due_pairs:
             if len(chosen_pairs) >= count:
                 break
             _append_pair(pair)
 
+        distractor_pool = fetch_bounded_distractor_pool(
+            [p[0] for p in chosen_pairs], limit=60, seed=seed
+        )
         return _persist_practice_pairs(
             user=user,
             pairs=chosen_pairs,
-            all_active_items=all_active_items,
+            all_active_items=distractor_pool,
             variety=variety,
             rng=rng,
             progress_by_key=all_progress,
         )
 
-    # Mode 3: Single category track (existing behavior preserved)
-    track_pool = [it for it in all_active_items if is_item_eligible_for_track(it, track)]
+    # Mode 3: Single category track (bounded SQL count + bounded per-bucket fetch)
+    track_qs = _track_eligible_queryset(track)
+    total_track_count = track_qs.count()
 
-    if len(track_pool) < MIN_POOL_SIZE:
-        need = MIN_POOL_SIZE - len(track_pool)
+    if total_track_count < MIN_POOL_SIZE:
+        need = MIN_POOL_SIZE - total_track_count
         raise ValidationError(
             {
                 "track": [
@@ -384,33 +486,40 @@ def generate_practice_batch(
             }
         )
 
-    exclude_set = {int(x) for x in exclude_ids}
-    eligible = [it for it in track_pool if it.id not in exclude_set]
+    eligible_qs = track_qs.exclude(id__in=exclude_set) if exclude_set else track_qs
+    eligible_count = eligible_qs.count()
 
     progress_by_item = {
         p.item_id: p
         for p in PracticeProgress.objects.filter(user=user, track=track)
     }
 
-    mistake_bucket: list[VocabItem] = []
-    unseen_bucket: list[VocabItem] = []
-    low_mastery_rows: list[tuple[datetime, int, VocabItem]] = []
-    mastered_bucket: list[VocabItem] = []
+    mistake_ids = [
+        iid
+        for iid, p in progress_by_item.items()
+        if p.attempts > 0 and p.in_mistake_bank and iid not in exclude_set
+    ]
+    low_mastery_ids = [
+        iid
+        for iid, p in progress_by_item.items()
+        if p.attempts > 0 and not p.in_mistake_bank and p.mastery_level <= 2 and iid not in exclude_set
+    ]
+    mastered_ids = [
+        iid
+        for iid, p in progress_by_item.items()
+        if p.attempts > 0 and not p.in_mistake_bank and p.mastery_level > 2 and iid not in exclude_set
+    ]
+    seen_progress_ids = {iid for iid, p in progress_by_item.items() if p.attempts > 0}
 
-    min_dt = ensure_utc(datetime(1970, 1, 1))
-    for item in eligible:
-        prog = progress_by_item.get(item.id)
-        if prog is None or prog.attempts == 0:
-            unseen_bucket.append(item)
-        elif prog.in_mistake_bank:
-            mistake_bucket.append(item)
-        elif prog.mastery_level <= 2:
-            low_mastery_rows.append((prog.last_seen_at or min_dt, prog.mastery_level, item))
-        else:
-            mastered_bucket.append(item)
-
-    low_mastery_rows.sort(key=lambda row: (row[0], row[1], row[2].id))
-    low_mastery_bucket = [row[2] for row in low_mastery_rows]
+    mistake_bucket = (
+        [
+            it
+            for it in eligible_qs.filter(id__in=mistake_ids).order_by(order_col)[: max(count * 4, 40)]
+            if is_item_eligible_for_track(it, track)
+        ]
+        if mistake_ids
+        else []
+    )
 
     if mistakes_only:
         if not mistake_bucket:
@@ -422,10 +531,20 @@ def generate_practice_batch(
                 }
             )
         rng.shuffle(mistake_bucket)
-        selected_items = mistake_bucket[: min(count, len(mistake_bucket))]
+        selected_items: list[VocabItem] = []
+        seen_norms: set[str] = set()
+        for it in mistake_bucket:
+            norm = normalize_headword(it.headword)
+            if norm and norm in seen_norms:
+                continue
+            if norm:
+                seen_norms.add(norm)
+            selected_items.append(it)
+            if len(selected_items) >= count:
+                break
     else:
-        if len(track_pool) < count:
-            need = count - len(track_pool)
+        if total_track_count < count:
+            need = count - total_track_count
             raise ValidationError(
                 {
                     "count": [
@@ -434,22 +553,59 @@ def generate_practice_batch(
                     ]
                 }
             )
-        if len(eligible) < count:
-            need = count - len(eligible)
+        if eligible_count < count:
+            need = count - eligible_count
             raise ValidationError(
                 {
                     "exclude_ids": [
-                        f"Only {len(eligible)} item(s) left in '{track}' after exclusions; "
+                        f"Only {eligible_count} item(s) left in '{track}' after exclusions; "
                         f"need {need} more item(s) or reduce exclude_ids."
                     ]
                 }
             )
 
+        min_dt = ensure_utc(datetime(1970, 1, 1))
+        low_mastery_items = (
+            [
+                it
+                for it in eligible_qs.filter(id__in=low_mastery_ids).order_by("id")[: max(count * 4, 40)]
+                if is_item_eligible_for_track(it, track)
+            ]
+            if low_mastery_ids
+            else []
+        )
+        low_mastery_items.sort(
+            key=lambda it: (
+                progress_by_item[it.id].last_seen_at or min_dt,
+                progress_by_item[it.id].mastery_level,
+                it.id,
+            )
+        )
+        mastered_bucket = (
+            [
+                it
+                for it in eligible_qs.filter(id__in=mastered_ids).order_by(order_col)[: max(count * 4, 30)]
+                if is_item_eligible_for_track(it, track)
+            ]
+            if mastered_ids
+            else []
+        )
+        unseen_qs = (
+            eligible_qs.exclude(id__in=seen_progress_ids)
+            if seen_progress_ids
+            else eligible_qs
+        )
+        unseen_bucket = [
+            it
+            for it in unseen_qs.order_by(order_col)[: max(count * 6, 60)]
+            if is_item_eligible_for_track(it, track)
+        ]
+
         selected_items = select_from_buckets(
             {
                 "mistake_bank": mistake_bucket,
                 "unseen": unseen_bucket,
-                "low_mastery": low_mastery_bucket,
+                "low_mastery": low_mastery_items,
                 "mastered": mastered_bucket,
             },
             count,
@@ -457,10 +613,11 @@ def generate_practice_batch(
         )
 
     progress_by_key = {(item_id, track): p for item_id, p in progress_by_item.items()}
+    distractor_pool = fetch_bounded_distractor_pool(selected_items, limit=60, seed=seed)
     return _persist_practice_pairs(
         user=user,
         pairs=[(item, track) for item in selected_items],
-        all_active_items=all_active_items,
+        all_active_items=distractor_pool,
         variety=variety,
         rng=rng,
         progress_by_key=progress_by_key,
@@ -547,8 +704,28 @@ def build_practice_home(user: User, *, now: datetime | None = None) -> dict[str,
     )
 
     pref, _ = UserPreference.objects.get_or_create(user=user)
+    profile, _ = LearnerProfile.objects.get_or_create(
+        user=user,
+        defaults={"focus_tracks": list(DEFAULT_FOCUS_TRACKS)},
+    )
+    focus_tracks = profile.get_focus_tracks()
+    focus_set = set(focus_tracks)
+
     tracks = compute_track_summaries(user)
+    for track_row in tracks:
+        track_row["is_focus"] = track_row["track"] in focus_set
     mistakes_total = sum(t["mistakes_count"] for t in tracks)
+
+    total_vocab_items = sum(t["total_items"] for t in tracks)
+    total_seen_items = sum(t["seen_items"] for t in tracks)
+    total_mastered_items = sum(t["mastered_items"] for t in tracks)
+    remaining_to_master = max(0, total_vocab_items - total_mastered_items)
+    unseen_items = max(0, total_vocab_items - total_seen_items)
+    completion_pct = (
+        round((total_mastered_items / total_vocab_items) * 100, 1)
+        if total_vocab_items > 0
+        else 0.0
+    )
 
     # 7-day IST activity + today_xp in one query
     week_rows = list(
@@ -599,15 +776,17 @@ def build_practice_home(user: User, *, now: datetime | None = None) -> dict[str,
             "example_sentence": example_one,
         }
 
-    # Suggest track: highest mistakes among startable tracks, else lowest seen ratio
+    # Suggest track: prioritize user's focus tracks, then mistakes, then lowest seen ratio
     startable = [t for t in tracks if t["can_start"]]
     if startable:
-        with_mistakes = [t for t in startable if t["mistakes_count"] > 0]
+        focus_startable = [t for t in startable if t["track"] in focus_set]
+        pool_for_suggestion = focus_startable if focus_startable else startable
+        with_mistakes = [t for t in pool_for_suggestion if t["mistakes_count"] > 0]
         if with_mistakes:
             suggested = max(with_mistakes, key=lambda t: t["mistakes_count"])["track"]
         else:
             suggested = min(
-                startable,
+                pool_for_suggestion,
                 key=lambda t: t["seen_items"] / max(1, t["total_items"]),
             )["track"]
     else:
@@ -632,4 +811,15 @@ def build_practice_home(user: User, *, now: datetime | None = None) -> dict[str,
         "mistakes_total": mistakes_total,
         "word_of_the_day": wotd_data,
         "suggested_next_track": suggested,
+        "focus_tracks": focus_tracks,
+        "learning_reason": profile.learning_reason,
+        "current_level": profile.current_level,
+        "overall_progress": {
+            "total_items": total_vocab_items,
+            "seen_items": total_seen_items,
+            "mastered_items": total_mastered_items,
+            "remaining_to_master": remaining_to_master,
+            "unseen_items": unseen_items,
+            "completion_pct": completion_pct,
+        },
     }

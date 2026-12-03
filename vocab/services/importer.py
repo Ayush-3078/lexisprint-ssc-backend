@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils.text import slugify
 
 from vocab.models import ItemPyqTag, VocabItem
+from vocab.utils import build_search_text, check_term_list_warnings
 
 MIN_MEANING_LENGTH = 5
 VALID_ITEM_TYPES = set(VocabItem.ItemType.values)
@@ -265,6 +266,22 @@ def _validate_record(
         raise ValueError("Could not generate a valid slug from headword and item_type.")
 
     pyq_tags = _parse_pyq_tags(raw.get("pyq_tags"), is_csv=is_csv)
+    warnings.extend(
+        check_term_list_warnings(
+            headword=headword,
+            item_type=item_type,
+            part_of_speech=part_of_speech,
+            synonyms=synonyms,
+            antonyms=antonyms,
+        )
+    )
+    search_text = build_search_text(
+        headword=headword,
+        meaning=meaning,
+        hindi_gloss=hindi_gloss,
+        synonyms=synonyms,
+        antonyms=antonyms,
+    )
 
     return (
         {
@@ -285,6 +302,7 @@ def _validate_record(
             "emoji": emoji,
             "difficulty": difficulty,
             "frequency_score": frequency_score,
+            "search_text": search_text,
             "pyq_tags": pyq_tags,
         },
         warnings,

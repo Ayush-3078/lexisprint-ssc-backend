@@ -1,0 +1,228 @@
+{
+  "metadata": {
+    "description": "Phase 0 proposed content quality and part_of_speech fixes from docs/audit_report.md. Owner must verify word-list edits against a trusted SSC CGL reference.",
+    "version": "1.0.0"
+  },
+  "fixes": [
+    {
+      "headword": "Feign",
+      "item_type": "synonym",
+      "reason": "Audit #163: 'mean' is not an antonym of Feign; set base-verb SSC synonyms pretend, fake, simulate.",
+      "changes": {
+        "remove_from_list": {
+          "antonyms": ["mean"]
+        },
+        "set": {
+          "synonyms": ["pretend", "fake", "simulate"]
+        }
+      }
+    },
+    {
+      "headword": "Pensive",
+      "item_type": "antonym",
+      "reason": "Audit #440: 'ignorant' (and 'arrogant' if present) are not antonyms of Pensive; add true opposites.",
+      "changes": {
+        "remove_from_list": {
+          "antonyms": ["ignorant", "arrogant"]
+        },
+        "add_to_list": {
+          "antonyms": ["carefree", "light-hearted", "unconcerned"]
+        }
+      }
+    },
+    {
+      "headword": "Impel",
+      "item_type": "antonym",
+      "reason": "Audit #422: 'inert' is an adjective, not a verb opposite of Impel; add base-verb antonyms.",
+      "changes": {
+        "remove_from_list": {
+          "antonyms": ["inert"]
+        },
+        "add_to_list": {
+          "antonyms": ["deter", "restrain", "discourage"]
+        }
+      }
+    },
+    {
+      "headword": "Denounce",
+      "item_type": "antonym",
+      "reason": "Audit #347: 'defended' is past-tense while Denounce and sibling antonyms are base verbs.",
+      "changes": {
+        "replace_in_list": {
+          "antonyms": {
+            "defended": ["defend"]
+          }
+        }
+      }
+    },
+    {
+      "headword": "Concede",
+      "item_type": "synonym",
+      "reason": "Audit #190: 'permit' mixes senses and 'affirm' is imprecise for Concede; replace with SSC synonyms.",
+      "changes": {
+        "remove_from_list": {
+          "synonyms": ["permit", "affirm"]
+        },
+        "add_to_list": {
+          "synonyms": ["admit", "acknowledge", "yield", "grant"]
+        }
+      }
+    },
+    {
+      "headword": "Bless",
+      "item_type": "antonym",
+      "reason": "Audit #390: 'praise' is only tangentially related to Bless; replace with 'hallow'.",
+      "changes": {
+        "remove_from_list": {
+          "synonyms": ["praise"]
+        },
+        "add_to_list": {
+          "synonyms": ["hallow"]
+        }
+      }
+    },
+    {
+      "headword": "Retaliate",
+      "item_type": "synonym",
+      "reason": "Audit #147: remove overly broad 'react' and 'reciprocate'; set synonyms avenge, counterattack, repay.",
+      "changes": {
+        "set": {
+          "synonyms": ["avenge", "counterattack", "repay"]
+        }
+      }
+    },
+    {
+      "headword": "Altercation",
+      "item_type": "antonym",
+      "reason": "Audit #363: replace multi-word phrase 'friendly discussion' with SSC single-word nouns 'concord', 'harmony'.",
+      "changes": {
+        "replace_in_list": {
+          "antonyms": {
+            "friendly discussion": ["concord", "harmony"]
+          }
+        }
+      }
+    },
+    {
+      "headword": "Linger",
+      "item_type": "antonym",
+      "reason": "Audit #430: remove 'quicken' and phrasal 'forge ahead'; ensure base-verb antonyms depart, hasten, leave.",
+      "changes": {
+        "remove_from_list": {
+          "antonyms": ["quicken", "forge ahead"]
+        },
+        "add_to_list": {
+          "antonyms": ["depart", "hasten", "leave"]
+        }
+      }
+    },
+    {
+      "headword": "Lurid",
+      "item_type": "synonym",
+      "reason": "Audit #171: remove awkward/sense-shifted 'over-bright' and 'violent'; add sensational, ghastly, garish.",
+      "changes": {
+        "remove_from_list": {
+          "synonyms": ["over-bright", "violent"]
+        },
+        "add_to_list": {
+          "synonyms": ["sensational", "ghastly", "garish"]
+        }
+      }
+    },
+    {
+      "headword": "Outgoing",
+      "item_type": "antonym",
+      "reason": "Audit #439: keep only the personality sense (remove travel/direction terms departing/incoming that broke odd_one_out).",
+      "changes": {
+        "set": {
+          "synonyms": ["sociable", "gregarious", "extroverted", "friendly"],
+          "antonyms": ["reserved", "introverted", "withdrawn"]
+        }
+      }
+    },
+    {
+      "headword": "Deteriorate",
+      "item_type": "synonym",
+      "reason": "Audit #197: remove noun 'retrogression' and adjective 'dilapidated'; set base-verb synonyms worsen, decline, degenerate and antonyms improve, recover, ameliorate, thrive, flourish.",
+      "changes": {
+        "set": {
+          "synonyms": ["worsen", "decline", "degenerate"],
+          "antonyms": ["improve", "recover", "ameliorate", "thrive", "flourish"]
+        }
+      }
+    },
+    {
+      "headword": "Blessing in disguise",
+      "item_type": "idiom",
+      "reason": "Audit #479: sentence index 1 ('Losing the small contract...') omitted the idiom; rewrite it so all examples contain 'blessing in disguise'.",
+      "changes": {
+        "set": {
+          "example_sentences": [
+            "Missing that bus was a blessing in disguise because I met an old friend at the café.",
+            "Losing the small contract was a blessing in disguise because it pushed them to build a much stronger product."
+          ]
+        }
+      }
+    },
+    {
+      "headword": "Obdurate",
+      "item_type": "synonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Loquacious",
+      "item_type": "synonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Parsimonious",
+      "item_type": "synonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Pragmatic",
+      "item_type": "synonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Candid",
+      "item_type": "synonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Ephemeral",
+      "item_type": "antonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Mitigate",
+      "item_type": "antonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed verb).",
+      "changes": { "set": { "part_of_speech": "verb" } }
+    },
+    {
+      "headword": "Benevolent",
+      "item_type": "antonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Audacious",
+      "item_type": "antonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (confirmed adjective).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    },
+    {
+      "headword": "Obscure",
+      "item_type": "antonym",
+      "reason": "Fill missing part_of_speech from sample_20 seed (matches adjective sense in meaning/examples; owner to confirm whether 'adjective / verb' is preferred).",
+      "changes": { "set": { "part_of_speech": "adjective" } }
+    }
+  ]
+}

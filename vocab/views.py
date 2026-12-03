@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.contrib.postgres.search import TrigramSimilarity
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Case, F, Func, IntegerField, Prefetch, Q, TextField, Value, When
+from django.db.models import Case, Exists, IntegerField, Lookup, OuterRef, Prefetch, Q, TextField, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
@@ -13,13 +13,32 @@ from rest_framework.views import APIView
 
 from study.models import UserItemProgress
 from study.serializers import PyqTagSerializer
-from vocab.models import VocabItem, WordList
+from vocab.models import ItemPyqTag, VocabItem, WordList
 from vocab.serializers import (
     VocabItemCreateSerializer,
     WordListCreateSerializer,
     WordListItemMutateSerializer,
 )
 from vocab.services.importer import make_vocab_slug
+
+
+class _SearchTextILike(Lookup):
+    """Emit PostgreSQL `lhs ILIKE pattern` so gin_trgm_ops indexes are used directly."""
+
+    lookup_name = "ilike_contains"
+
+    def as_sql(self, compiler, connection):
+        lhs, lhs_params = self.process_lhs(compiler, connection)
+        rhs, rhs_params = self.process_rhs(compiler, connection)
+        escaped = []
+        for param in rhs_params:
+            s = str(param)
+            s = s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            escaped.append(f"%{s}%")
+        return f"{lhs} ILIKE {rhs}", [*lhs_params, *escaped]
+
+
+TextField.register_lookup(_SearchTextILike)
 
 
 def _serialize_user_progress(progress: UserItemProgress | None) -> dict | None:
@@ -126,74 +145,100 @@ class VocabItemListView(APIView):
             qs = qs.filter(difficulty=difficulty)
 
         if bookmarked is True:
-            qs = qs.filter(user_progress__user=request.user, user_progress__is_bookmarked=True)
+            qs = qs.filter(
+                Exists(
+                    UserItemProgress.objects.filter(
+                        item_id=OuterRef("pk"), user=request.user, is_bookmarked=True
+                    )
+                )
+            )
         elif bookmarked is False:
-            qs = qs.exclude(user_progress__user=request.user, user_progress__is_bookmarked=True)
+            qs = qs.filter(
+                ~Exists(
+                    UserItemProgress.objects.filter(
+                        item_id=OuterRef("pk"), user=request.user, is_bookmarked=True
+                    )
+                )
+            )
 
         if leech is True:
-            qs = qs.filter(user_progress__user=request.user, user_progress__is_leech=True)
+            qs = qs.filter(
+                Exists(
+                    UserItemProgress.objects.filter(
+                        item_id=OuterRef("pk"), user=request.user, is_leech=True
+                    )
+                )
+            )
         elif leech is False:
-            qs = qs.exclude(user_progress__user=request.user, user_progress__is_leech=True)
+            qs = qs.filter(
+                ~Exists(
+                    UserItemProgress.objects.filter(
+                        item_id=OuterRef("pk"), user=request.user, is_leech=True
+                    )
+                )
+            )
 
         if pyq:
+            pyq_subq = ItemPyqTag.objects.filter(item_id=OuterRef("pk"))
             if pyq.isdigit():
-                qs = qs.filter(pyq_tags__year=int(pyq)).distinct()
+                pyq_subq = pyq_subq.filter(year=int(pyq))
             else:
-                qs = qs.filter(
-                    Q(pyq_tags__exam__icontains=pyq)
-                    | Q(pyq_tags__tier__icontains=pyq)
-                    | Q(pyq_tags__shift__icontains=pyq)
-                ).distinct()
+                pyq_subq = pyq_subq.filter(
+                    Q(exam__icontains=pyq)
+                    | Q(tier__icontains=pyq)
+                    | Q(shift__icontains=pyq)
+                )
+            qs = qs.filter(Exists(pyq_subq))
 
         if q:
-            qs = qs.annotate(
-                synonyms_text=Func(
-                    F("synonyms"),
-                    Value(" "),
-                    function="array_to_string",
-                    output_field=TextField(),
-                ),
-                antonyms_text=Func(
-                    F("antonyms"),
-                    Value(" "),
-                    function="array_to_string",
-                    output_field=TextField(),
-                ),
-                headword_sim=TrigramSimilarity("headword", q),
-                meaning_sim=TrigramSimilarity("meaning", q),
-            )
-
-            match_q = (
-                Q(headword__icontains=q)
-                | Q(meaning__icontains=q)
-                | Q(hindi_gloss__icontains=q)
-                | Q(synonyms_text__icontains=q)
-                | Q(antonyms_text__icontains=q)
-            )
-            if len(q) >= 3:
-                match_q = match_q | Q(headword_sim__gte=0.18) | Q(meaning_sim__gte=0.15)
-
-            qs = qs.filter(match_q).annotate(
-                rank_tier=Case(
-                    When(headword__iexact=q, then=Value(0)),
-                    When(headword__istartswith=q, then=Value(1)),
-                    When(
-                        Q(headword__icontains=q)
-                        | Q(hindi_gloss__icontains=q)
-                        | Q(synonyms_text__icontains=q)
-                        | Q(antonyms_text__icontains=q),
-                        then=Value(2),
+            q_low = q.lower()
+            base_filtered_qs = qs
+            substr_qs = (
+                base_filtered_qs.filter(search_text__ilike_contains=q_low)
+                .annotate(
+                    headword_sim=TrigramSimilarity("headword", q),
+                    search_sim=TrigramSimilarity("search_text", q_low),
+                    rank_tier=Case(
+                        When(headword__iexact=q, then=Value(0)),
+                        When(headword__istartswith=q, then=Value(1)),
+                        default=Value(2),
+                        output_field=IntegerField(),
                     ),
-                    default=Value(3),
-                    output_field=IntegerField(),
                 )
-            ).order_by("rank_tier", "-headword_sim", "-meaning_sim", "headword")
+                .order_by("rank_tier", "-headword_sim", "-search_sim", "headword")
+            )
+            total = substr_qs.count()
+            offset = (page - 1) * page_size
+            items = list(substr_qs[offset : offset + page_size])
+
+            # Only invoke trigram `%` typo fallback when indexed substring hits are sparse
+            if len(q) >= 3 and total < page_size:
+                substr_ids = {it.id for it in items} if page == 1 else set(
+                    substr_qs.values_list("id", flat=True)[:200]
+                )
+                trgm_qs = (
+                    base_filtered_qs.filter(headword__trigram_similar=q)
+                    .exclude(id__in=substr_ids)
+                    .annotate(
+                        headword_sim=TrigramSimilarity("headword", q),
+                        search_sim=TrigramSimilarity("search_text", q_low),
+                    )
+                    .order_by("-headword_sim", "-search_sim", "headword")
+                )
+                trgm_items = list(trgm_qs[: max(page_size, 20)])
+                if page == 1:
+                    combined = items + trgm_items
+                    items = combined[:page_size]
+                    total = total + len(trgm_items)
+                else:
+                    all_combined = list(substr_qs) + trgm_items
+                    total = len(all_combined)
+                    items = all_combined[offset : offset + page_size]
         else:
             qs = qs.order_by("headword", "id")
-
-        total = qs.count()
-        offset = (page - 1) * page_size
-        items = list(qs[offset : offset + page_size])
+            total = qs.count()
+            offset = (page - 1) * page_size
+            items = list(qs[offset : offset + page_size])
 
         return Response(
             {
