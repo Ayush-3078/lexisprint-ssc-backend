@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "quizzes",
     "analytics",
     "practice",
+    "llm_gateway",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -156,9 +157,84 @@ DEFAULT_FROM_EMAIL = (
 )
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+
+def _parse_model_specs(env_name: str, default_family: str) -> list[dict[str, str]]:
+    """Parse comma-separated `model_id|family` specs from env without hardcoding model IDs."""
+    specs: list[dict[str, str]] = []
+    for raw in _env_list(env_name, ""):
+        if "|" in raw:
+            model_id, family = raw.split("|", 1)
+        else:
+            model_id = raw
+            if "/" in model_id:
+                family = model_id.split("/", 1)[0]
+            elif model_id.lower().startswith("gemini"):
+                family = "gemini"
+            else:
+                family = default_family
+        clean_id = model_id.strip()
+        clean_family = family.strip().lower() or default_family
+        if clean_id:
+            specs.append({"id": clean_id, "family": clean_family})
+    return specs
+
+
+LLM_ENABLED = _env_bool("LLM_ENABLED", default=False)
+LLM_DAILY_REQUEST_CAP = int(os.getenv("LLM_DAILY_REQUEST_CAP", "200"))
+LLM_DAILY_TOKEN_CAP = int(os.getenv("LLM_DAILY_TOKEN_CAP", "500000"))
+LLM_REQUEST_TIMEOUT_S = float(os.getenv("LLM_REQUEST_TIMEOUT_S", "30"))
+LLM_MAX_RETRIES = int(os.getenv("LLM_MAX_RETRIES", "2"))
+LLM_MODEL_UNAVAILABLE_COOLDOWN_S = int(os.getenv("LLM_MODEL_UNAVAILABLE_COOLDOWN_S", "300"))
+LLM_CIRCUIT_FAILURE_THRESHOLD = int(os.getenv("LLM_CIRCUIT_FAILURE_THRESHOLD", "5"))
+LLM_CIRCUIT_OPEN_SECONDS = int(os.getenv("LLM_CIRCUIT_OPEN_SECONDS", "60"))
+
+LLM_ROLE_PROVIDER_ORDER = {
+    "generator": _env_list("LLM_GENERATOR_PROVIDERS", "gemini,groq,nvidia"),
+    "verifier": _env_list("LLM_VERIFIER_PROVIDERS", "nvidia,groq,gemini"),
+    "fast": _env_list("LLM_FAST_PROVIDERS", "groq,gemini,nvidia"),
+}
+
+LLM_PROVIDERS = {
+    "gemini": {
+        "key_env": "GEMINI_API_KEY",
+        "base_url": os.getenv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").strip(),
+        "rpm": int(os.getenv("GEMINI_RPM", "10")),
+        "roles": {
+            "generator": _parse_model_specs("LLM_GEMINI_GENERATOR_MODELS", "gemini"),
+            "verifier": _parse_model_specs("LLM_GEMINI_VERIFIER_MODELS", "gemini"),
+            "fast": _parse_model_specs("LLM_GEMINI_FAST_MODELS", "gemini"),
+        },
+    },
+    "groq": {
+        "key_env": "GROQ_API_KEY",
+        "base_url": os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").strip(),
+        "rpm": int(os.getenv("GROQ_RPM", "25")),
+        "roles": {
+            "generator": _parse_model_specs("LLM_GROQ_GENERATOR_MODELS", "groq"),
+            "verifier": _parse_model_specs("LLM_GROQ_VERIFIER_MODELS", "groq"),
+            "fast": _parse_model_specs("LLM_GROQ_FAST_MODELS", "groq"),
+        },
+    },
+    "nvidia": {
+        "key_env": "NVIDIA_API_KEY",
+        "base_url": os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").strip(),
+        "rpm": int(os.getenv("NVIDIA_RPM", "30")),
+        "roles": {
+            "generator": _parse_model_specs("LLM_NVIDIA_GENERATOR_MODELS", "nvidia"),
+            "verifier": _parse_model_specs("LLM_NVIDIA_VERIFIER_MODELS", "nvidia"),
+            "fast": _parse_model_specs("LLM_NVIDIA_FAST_MODELS", "nvidia"),
+        },
+    },
+}
+
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
+    "filters": {
+        "redact_llm_secrets": {
+            "()": "llm_gateway.security.SecretRedactingFilter",
+        },
+    },
     "formatters": {
         "simple": {
             "format": "[{asctime}] {levelname} {name}: {message}",
@@ -179,6 +255,12 @@ LOGGING = {
         "django.request": {
             "handlers": ["console"],
             "level": "WARNING",
+            "propagate": False,
+        },
+        "llm_gateway": {
+            "handlers": ["console"],
+            "filters": ["redact_llm_secrets"],
+            "level": "INFO",
             "propagate": False,
         },
     },
