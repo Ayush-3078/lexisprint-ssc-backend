@@ -17,15 +17,38 @@ from llm_gateway.types import LLMError
 ROLES = ("generator", "verifier", "fast")
 
 
-def _extract_model_ids(provider_cfg: dict[str, Any]) -> list[str]:
-    seen: list[str] = []
+def _extract_model_specs(provider_cfg: dict[str, Any]) -> list[tuple[str, str]]:
+    seen: dict[str, str] = {}
     roles = provider_cfg.get("roles") or {}
     for role in ROLES:
         for spec in roles.get(role) or []:
-            mid = str(spec.get("id") if isinstance(spec, dict) else spec).strip()
+            if isinstance(spec, dict):
+                mid = str(spec.get("id") or "").strip()
+                family = str(spec.get("family") or "").strip().lower()
+            else:
+                mid = str(spec).strip()
+                family = ""
             if mid and mid not in seen:
-                seen.append(mid)
-    return seen
+                seen[mid] = family
+    return list(seen.items())
+
+
+def _extract_model_ids(provider_cfg: dict[str, Any]) -> list[str]:
+    return [mid for mid, _fam in _extract_model_specs(provider_cfg)]
+
+
+def _ping_max_tokens_for_model(model_id: str, family: str) -> int:
+    patterns = [
+        str(p).strip().lower()
+        for p in getattr(settings, "LLM_PING_REASONING_MODELS", ["gpt-oss", "qwen"])
+        if str(p).strip()
+    ]
+    reasoning_tokens = max(64, int(getattr(settings, "LLM_PING_REASONING_MAX_TOKENS", 1024)))
+    low_mid = (model_id or "").lower()
+    low_fam = (family or "").lower()
+    if any(p in low_mid or p == low_fam for p in patterns):
+        return reasoning_tokens
+    return 64
 
 
 class Command(BaseCommand):
@@ -131,8 +154,8 @@ class Command(BaseCommand):
 
             rows: list[tuple[str, str, str, str, str, str, str]] = []
             for pname, cfg, key_val in key_bearing:
-                configured = _extract_model_ids(cfg)
-                if not configured:
+                configured_specs = _extract_model_specs(cfg)
+                if not configured_specs:
                     rows.append((pname, "(none configured)", "no", "-", "-", "no", "-"))
                     continue
                 transport = self._transport_factory(pname) if self._transport_factory else None
@@ -143,21 +166,28 @@ class Command(BaseCommand):
                     timeout_s=timeout_s,
                     transport=transport,
                 )
-                for mid in configured:
+                for mid, family in configured_specs:
+                    ping_max_tokens = _ping_max_tokens_for_model(mid, family)
                     try:
                         resp = adapter.complete(
                             model=mid,
                             system='Respond with JSON only: {"ok": true}',
                             user='Return {"ok": true}',
                             json_mode=True,
-                            max_tokens=32,
+                            max_tokens=ping_max_tokens,
                             temperature=0.2,
                         )
                         parsed_ok = "yes"
                         try:
                             json.loads(resp.text)
                         except Exception:
-                            parsed_ok = "no"
+                            if resp.finish_reason == "length":
+                                parsed_ok = (
+                                    f"no (truncated at max_tokens={ping_max_tokens}; "
+                                    "reasoning tokens consumed budget)"
+                                )
+                            else:
+                                parsed_ok = "no (invalid JSON)"
                         rl_hdrs = (
                             ",".join(f"{k}={v}" for k, v in sorted(resp.rate_limit_headers.items()))
                             or "none"
@@ -174,6 +204,12 @@ class Command(BaseCommand):
                             )
                         )
                     except LLMError as exc:
+                        note = type(exc).__name__
+                        if "failed to validate json" in (exc.message or "").lower():
+                            note = (
+                                f"{note} (likely truncated before JSON completed at "
+                                f"max_tokens={ping_max_tokens}; raise LLM_PING_REASONING_MAX_TOKENS)"
+                            )
                         rows.append(
                             (
                                 pname,
@@ -182,7 +218,7 @@ class Command(BaseCommand):
                                 str(exc.http_status or type(exc).__name__),
                                 "-",
                                 "no",
-                                type(exc).__name__,
+                                note,
                             )
                         )
 

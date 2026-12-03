@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  {% for obj in queryset %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="approve_selected">
+  <input type="hidden" name="apply" value="1">
+
+  <div style="background:#fef3c7;border:1px solid #f59e0b;padding:10px;border-radius:4px;margin-bottom:12px;">
+    <strong>Hindi gloss: owner must check</strong> &mdash; Inspect each candidate's Hindi gloss below before approving.
+  </div>
+
+  <ul>
+    {% for obj in queryset %}
+      <li>
+        #{{ obj.id }} &mdash; <strong>{{ obj.headword }}</strong> ({{ obj.item_type }}, state: {{ obj.state }})
+        | Hindi gloss: <code>{{ obj.payload.hindi_gloss|default:"(empty)" }}</code>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <div class="form-row" style="margin:12px 0;">
+    <label>
+      <input type="checkbox" name="hindi_gloss_checked" value="1" required>
+      <strong>I have checked the Hindi gloss</strong> for all selected candidates.
+    </label>
+  </div>
+
+  <div class="submit-row">
+    <input type="submit" value="Confirm Approve" class="default">
+    <a href="." class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endblock %}

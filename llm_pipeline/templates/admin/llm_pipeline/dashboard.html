@@ -2,6 +2,17 @@
 {% load i18n %}
 
 {% block content %}
+{% if report.rubber_stamp_flagged_jobs %}
+<div style="background:#fee2e2;border:1px solid #dc2626;padding:12px;border-radius:4px;margin-bottom:16px;">
+  <strong>Warning — Verifier Rubber-Stamping Suspected:</strong>
+  <ul>
+    {% for j in report.rubber_stamp_flagged_jobs %}
+      <li>Job #{{ j.id }} ({{ j.target_track }}): {{ j.note }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 <div class="module">
   <h2>Daily LLM Budget Usage ({{ report.daily_usage.date }})</h2>
   <table>
@@ -28,8 +39,29 @@
 </div>
 
 <div class="module">
+  <h2>Latest Verifier Calibration &amp; Stability</h2>
+  {% if report.latest_calibration %}
+    <p>
+      <strong>Timestamp:</strong> {{ report.latest_calibration.timestamp_utc }} |
+      <strong>Status:</strong> {{ report.latest_calibration.overall_pass|yesno:"PASS,FAIL" }} |
+      <strong>Instability (2-run disagreement):</strong> {{ report.latest_calibration.instability_rate }}
+    </p>
+    <p>
+      <strong>Original-24:</strong> {{ report.latest_calibration.original_24 }}<br>
+      <strong>Full-36:</strong> {{ report.latest_calibration.full_36 }}
+    </p>
+  {% else %}
+    <p>No calibration runs recorded in <code>docs/audit_data/calibration_run_*.json</code> yet.</p>
+  {% endif %}
+</div>
+
+<div class="module">
   <h2>VocabItem Coverage vs topic_plan.json</h2>
-  <p><strong>Total VocabItem rows:</strong> {{ report.vocab_total }} &nbsp;|&nbsp; <strong>By content_source:</strong> {{ report.vocab_by_content_source }}</p>
+  <p>
+    <strong>Total VocabItem rows:</strong> {{ report.vocab_total }} &nbsp;|&nbsp;
+    <strong>By content_source:</strong> {{ report.vocab_by_content_source }} &nbsp;|&nbsp;
+    <strong>LLM-promoted awaiting owner verification:</strong> {{ report.unverified_llm_promoted }}
+  </p>
   <table>
     <thead>
       <tr>

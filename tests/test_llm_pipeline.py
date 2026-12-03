@@ -15,10 +15,12 @@ from rest_framework.test import APIClient
 from llm_gateway.types import LLMDisabledError, LLMResponse, NoEligibleModel, RateLimited
 from llm_pipeline.admin import LLMCandidateAdminForm
 from llm_pipeline.models import LLMCandidate, LLMGenerationJob, LLMPromotionAuditLog
+from llm_pipeline.prompts import get_prompt, get_schema
 from llm_pipeline.prompts.v1.loader import build_enrichment_schema, load_schema
 from llm_pipeline.services import (
     ConcurrentJobError,
     compute_pipeline_report,
+    is_negative_caught,
     load_golden_set,
     promote_candidates,
     run_calibration,
@@ -605,34 +607,99 @@ class TestPipelineEndToEnd:
 
 @pytest.mark.django_db
 class TestCalibration:
-    def test_golden_set_calibration_catches_negatives_and_passes_positives(self):
+    def test_golden_set_36_composition_caught_definition_and_pass_fail(self, tmp_path):
         cases = load_golden_set()
-        assert sum(1 for c in cases if c["control_type"] == "negative") >= 12
-        assert sum(1 for c in cases if c["control_type"] == "positive") >= 12
+        assert len(cases) == 36
+        assert sum(1 for c in cases if c.get("control_origin") == "original_24") == 24
+        assert sum(1 for c in cases if c.get("control_origin") == "added_phase2b") == 12
+        assert sum(1 for c in cases if c["control_type"] == "negative") == 21
+        assert sum(1 for c in cases if c["control_type"] == "positive") == 15
 
-        bad_markers = {"mean", "ignorant", "inert", "defended", "permit", "praise", "reciprocate", "friendly discussion", "forge ahead", "over-bright", "departing", "dilapidated"}
+        # "Caught" definition: low overall_score alone does NOT count as caught
+        neg_feign = next(c for c in cases if c["id"] == "neg_163_feign")
+        clean_det = validate_candidate_payload(
+            action_type="create_item", payload=neg_feign["payload"]
+        )
+        low_score_no_flag = {
+            "overall_score": 2.0,
+            "critical_flags": [],
+            "term_verdicts": [{"field": "antonyms", "term": "mean", "verdict": "accurate", "reason": "missed"}],
+            "hindi_gloss_verdict": "cannot_judge",
+            "reasoning": "Generic low score without identifying the bad word.",
+            "pass_recommendation": False,
+        }
+        caught_low_only, _ = is_negative_caught(neg_feign, clean_det, low_score_no_flag)
+        assert caught_low_only is False
 
-        def smart_fake_verifier(**kwargs):
+        # Exact term_verdict on wrong field counts as caught
+        exact_term_report = {
+            "overall_score": 4.0,
+            "critical_flags": [],
+            "term_verdicts": [{"field": "antonyms", "term": "mean", "verdict": "wrong", "reason": "Not an antonym"}],
+            "hindi_gloss_verdict": "cannot_judge",
+            "reasoning": "'mean' is not an antonym of Feign.",
+            "pass_recommendation": False,
+        }
+        caught_exact, _ = is_negative_caught(neg_feign, clean_det, exact_term_report)
+        assert caught_exact is True
+
+        # Passing full 36-case calibration run (v2 schema fields)
+        bad_terms = {
+            "mean", "ignorant", "inert", "defended", "permit", "praise",
+            "reciprocate", "friendly discussion", "forge ahead", "over-bright",
+            "departing", "dilapidated",
+        }
+        bad_hindi_markers = {
+            "साम्राज्यवादी शासन", "क्रूर / निर्दयी", "शाश्वत / अमर",
+            "मूक / गूंगा", "कपटी / छली", "खर्चीला / उदार",
+        }
+        bad_ows_phrases = {
+            "champions women's equality", "chronic inability to fall asleep",
+            "fears or destroys books",
+        }
+
+        def v2_smart_verifier(**kwargs):
             user_text = kwargs.get("user", "").lower()
-            is_bad = any(f'"{m}"' in user_text for m in bad_markers)
-            score = 3.5 if is_bad else 9.2
-            flags = ["sense_mismatch"] if is_bad else []
+            bad_list_hit = any(f'"{m}"' in user_text for m in bad_terms)
+            bad_hindi_hit = any(h.lower() in user_text for h in bad_hindi_markers)
+            bad_ows_hit = any(p in user_text for p in bad_ows_phrases)
+            is_bad = bad_list_hit or bad_hindi_hit or bad_ows_hit
+
+            flags = []
+            if bad_list_hit:
+                flags.append("antonym_mismatch")
+                flags.append("synonym_mismatch")
+                flags.append("sense_mismatch")
+                flags.append("pos_mismatch")
+                flags.append("tense_mismatch")
+                flags.append("multi_word_term")
+                flags.append("imprecise_synonym")
+                flags.append("mixed_word_sense")
+            if bad_hindi_hit:
+                flags.append("wrong_hindi_gloss")
+            if bad_ows_hit:
+                flags.append("inaccurate_meaning")
+
             return LLMResponse(
                 text="{}",
                 parsed_json={
-                    "meaning_accuracy": 8.0,
-                    "synonym_antonym_precision": score,
-                    "pos_consistency": score,
+                    "meaning_accuracy": 2.0 if bad_ows_hit else 9.0,
+                    "synonym_antonym_precision": 3.0 if bad_list_hit else 9.0,
+                    "pos_consistency": 3.0 if bad_list_hit else 9.0,
                     "example_naturalness": 8.5,
-                    "ssc_cgl_utility": 8.0,
-                    "overall_score": score,
+                    "ssc_cgl_utility": 8.5,
+                    "overall_score": 3.5 if is_bad else 9.2,
+                    "term_verdicts": [],
+                    "hindi_gloss_verdict": "wrong" if bad_hindi_hit else "cannot_judge",
+                    "hindi_gloss_reason": "Opposite Hindi sense." if bad_hindi_hit else "Not verified.",
+                    "linguistic_source": "Lexical semantics and Devanagari glossary",
                     "critical_flags": flags,
                     "suggested_fixes": [],
                     "reasoning": "Audit evaluation against SSC CGL linguistic criteria.",
                     "pass_recommendation": not is_bad,
                 },
                 provider="groq",
-                model="qwen/qwen3-32b",
+                model="qwen/qwen3.8-27b",
                 family="qwen",
                 input_tokens=150,
                 output_tokens=70,
@@ -641,11 +708,133 @@ class TestCalibration:
                 raw_status=200,
             )
 
-        cal = run_calibration(gateway_complete=smart_fake_verifier)
+        out_file = tmp_path / "cal_full.json"
+        cal = run_calibration(
+            prompt_version="v2",
+            repeats=1,
+            pace_seconds=0,
+            seed=42,
+            temperature=0.1,
+            output_path=out_file,
+            gateway_complete=v2_smart_verifier,
+        )
+        assert cal["status"] == "PASS"
+        assert cal["overall_pass"] is True
+        assert cal["original_24"]["status"] == "PASS"
+        assert cal["full_36"]["status"] == "PASS"
         assert cal["false_negatives"] == 0
         assert cal["false_positives"] == 0
-        assert cal["negative_catch_rate"] == 1.0
-        assert cal["positive_false_rejection_rate"] == 0.0
+        assert cal["mean_score_positives"] > cal["mean_score_negatives"]
+        assert cal["per_flag_recall"]
+        assert out_file.exists()
+
+    def test_calibration_resume_offset_limit_pace_and_instability(self, tmp_path):
+        calls = {"n": 0}
+        slept: list[float] = []
+
+        def unstable_verifier(**kwargs):
+            calls["n"] += 1
+            # Flip decision on case 2 run 2 to trigger disagreement instability
+            is_second_call_flipped = (calls["n"] == 4)
+            is_caught = not is_second_call_flipped
+            return LLMResponse(
+                text="{}",
+                parsed_json={
+                    "meaning_accuracy": 3.0 if is_caught else 9.0,
+                    "synonym_antonym_precision": 3.0 if is_caught else 9.0,
+                    "pos_consistency": 3.0 if is_caught else 9.0,
+                    "example_naturalness": 8.0,
+                    "ssc_cgl_utility": 8.0,
+                    "overall_score": 4.0 if is_caught else 9.0,
+                    "term_verdicts": [],
+                    "hindi_gloss_verdict": "cannot_judge",
+                    "hindi_gloss_reason": "Cannot verify script reliably.",
+                    "linguistic_source": "Lexical semantics",
+                    "critical_flags": ["antonym_mismatch", "nonsense_antonym", "pos_mismatch", "sense_mismatch", "tense_mismatch"] if is_caught else [],
+                    "suggested_fixes": [],
+                    "reasoning": "Evaluated with scepticism.",
+                    "pass_recommendation": not is_caught,
+                },
+                provider="groq",
+                model="qwen/qwen3.8-27b",
+                family="qwen",
+                input_tokens=100,
+                output_tokens=60,
+                latency_ms=40,
+                finish_reason="stop",
+                raw_status=200,
+            )
+
+        out_path = tmp_path / "cal_resume.json"
+        first = run_calibration(
+            only="negatives",
+            offset=0,
+            limit=2,
+            repeats=2,
+            pace_seconds=7.0,
+            seed=11,
+            output_path=out_path,
+            sleep_fn=slept.append,
+            gateway_complete=unstable_verifier,
+        )
+        assert first["total_cases"] == 2
+        assert calls["n"] == 4
+        assert len(slept) == 3  # slept between the 4 live calls
+        assert first["disagreement_count"] == 1
+        assert first["instability_rate"] == 0.5
+
+        # Resume same slice up to limit=3 -> must NOT repeat the first 2 cases!
+        calls["n"] = 0
+        resumed = run_calibration(
+            only="negatives",
+            offset=0,
+            limit=3,
+            repeats=2,
+            pace_seconds=0.0,
+            resume=out_path,
+            output_path=out_path,
+            gateway_complete=unstable_verifier,
+        )
+        assert calls["n"] == 2  # only the 3rd case ran x2!
+        assert resumed["total_cases"] == 3
+
+        # Threshold FAIL check when negatives score low without flags
+        fail_res = run_calibration(
+            only="negatives",
+            limit=2,
+            repeats=1,
+            pace_seconds=0.0,
+            output_path=tmp_path / "cal_fail.json",
+            gateway_complete=lambda **kw: LLMResponse(
+                text="{}",
+                parsed_json={
+                    "meaning_accuracy": 3.0,
+                    "synonym_antonym_precision": 3.0,
+                    "pos_consistency": 3.0,
+                    "example_naturalness": 5.0,
+                    "ssc_cgl_utility": 5.0,
+                    "overall_score": 2.0,
+                    "term_verdicts": [],
+                    "hindi_gloss_verdict": "cannot_judge",
+                    "hindi_gloss_reason": "Uncertain",
+                    "linguistic_source": "Semantic heuristics",
+                    "critical_flags": [],
+                    "suggested_fixes": [],
+                    "reasoning": "Low score only.",
+                    "pass_recommendation": False,
+                },
+                provider="groq",
+                model="qwen/qwen3.8-27b",
+                family="qwen",
+                input_tokens=50,
+                output_tokens=30,
+                latency_ms=20,
+                finish_reason="stop",
+                raw_status=200,
+            ),
+        )
+        assert fail_res["status"] == "FAIL"
+        assert fail_res["full_36"]["negatives_caught"] == 0
 
 
 @pytest.mark.django_db
@@ -701,12 +890,27 @@ class TestAdminWorkflow:
         )
         assert not form.is_valid()
 
-        # Bulk approve approves NEEDS_HUMAN_REVIEW and skips DET_REJECTED
+        # Bulk approve requires intermediate confirmation + "I have checked the Hindi gloss" checkbox
         changelist_url = reverse("admin:llm_pipeline_llmcandidate_changelist")
+        blocked_resp = client.post(
+            changelist_url,
+            data={
+                "action": "approve_selected",
+                "apply": "1",
+                "_selected_action": [str(c_review.id), str(c_bad.id)],
+            },
+            follow=True,
+        )
+        assert blocked_resp.status_code == 200
+        c_review.refresh_from_db()
+        assert c_review.state == LLMCandidate.State.NEEDS_HUMAN_REVIEW
+
         resp = client.post(
             changelist_url,
             data={
                 "action": "approve_selected",
+                "apply": "1",
+                "hindi_gloss_checked": "1",
                 "_selected_action": [str(c_review.id), str(c_bad.id)],
             },
             follow=True,
@@ -715,6 +919,7 @@ class TestAdminWorkflow:
         c_review.refresh_from_db()
         c_bad.refresh_from_db()
         assert c_review.state == LLMCandidate.State.APPROVED
+        assert c_review.hindi_gloss_checked is True
         assert c_bad.state == LLMCandidate.State.DET_REJECTED
 
         # Bulk promote promotes APPROVED candidate
@@ -791,3 +996,307 @@ class TestVocabProvenanceApi:
         assert body["content_source"] == "user_custom"
         assert body["ai_exam_relevance"] == "unassessed"
         assert body["ai_relevance_note"] == ""
+
+
+@pytest.mark.django_db
+class TestVerifierV2AndGuards:
+    def test_v2_prompt_schema_wrong_term_removal_cannot_judge_and_rubber_stamp(self):
+        import io
+        import jsonschema
+        from django.core.management import CommandError
+        from quizzes.models import QuizPreset
+        from quizzes.services.grader import start_quiz_session
+        from practice.services.selector import generate_practice_batch
+        from study.services.fsrs_service import build_queue
+
+        # 1. Verify v2 prompts/schema load & validate structured report
+        v2_sys = get_prompt("verify_system.txt", version="v2")
+        assert "cannot_judge" in v2_sys
+        v2_schema = get_schema("verify_schema.json", version="v2")
+        sample_report = {
+            "meaning_accuracy": 9.0,
+            "synonym_antonym_precision": 5.0,
+            "pos_consistency": 7.0,
+            "example_naturalness": 9.0,
+            "ssc_cgl_utility": 9.0,
+            "overall_score": 7.2,
+            "term_verdicts": [
+                {"field": "synonyms", "term": "reticent", "verdict": "accurate", "reason": "Direct synonym"},
+                {"field": "synonyms", "term": "chatty_bad", "verdict": "wrong", "reason": "Opposite meaning"},
+                {"field": "antonyms", "term": "loquacious", "verdict": "questionable", "reason": "Nuance difference"},
+            ],
+            "hindi_gloss_verdict": "cannot_judge",
+            "hindi_gloss_reason": "Uncertain about Devanagari nuance.",
+            "linguistic_source": "Oxford lexical semantics",
+            "critical_flags": [],
+            "suggested_fixes": ["Remove 'chatty_bad'"],
+            "reasoning": "Contains wrong synonym 'chatty_bad' and questionable 'loquacious'.",
+            "pass_recommendation": False,
+        }
+        jsonschema.validate(instance=sample_report, schema=v2_schema)
+
+        # 2. Verify term_verdicts removal preserves original_payload_snapshot & removes wrong term
+        job = LLMGenerationJob.objects.create(
+            job_type=LLMGenerationJob.JobType.GENERATE_NEW,
+            target_track="synonym_hard",
+            target_difficulty=4,
+            requested_count=1,
+        )
+        cand = LLMCandidate.objects.create(
+            job=job,
+            action_type=LLMCandidate.ActionType.CREATE_ITEM,
+            item_type="synonym",
+            headword="Taciturn",
+            normalized_headword="taciturn",
+            payload=_valid_synonym_payload(
+                synonyms=["reticent", "chatty_bad"],
+                antonyms=["loquacious"],
+            ),
+            state=LLMCandidate.State.DET_PASSED,
+            generator_family="gpt-oss",
+        )
+        verify_candidates(
+            job_id=job.id,
+            prompt_version="v2",
+            gateway_complete=lambda **kw: LLMResponse(
+                text="{}",
+                parsed_json=sample_report,
+                provider="groq",
+                model="qwen/qwen3.8-27b",
+                family="qwen",
+                input_tokens=100,
+                output_tokens=80,
+                latency_ms=50,
+                finish_reason="stop",
+                raw_status=200,
+            ),
+        )
+        cand.refresh_from_db()
+        assert cand.state == LLMCandidate.State.NEEDS_HUMAN_REVIEW
+        assert cand.prompt_version == "v2"
+        assert cand.hindi_gloss_checked is False
+        assert cand.payload["synonyms"] == ["reticent"]  # 'chatty_bad' removed from review copy
+        assert cand.verifier_report["original_payload_snapshot"]["synonyms"] == ["reticent", "chatty_bad"]
+        assert cand.verifier_report["questionable_terms"][0]["term"] == "loquacious"
+
+        # 3. Rubber-stamp guard flags batch if >=2 candidates get identical 1.0 score
+        rs_job = LLMGenerationJob.objects.create(
+            job_type=LLMGenerationJob.JobType.GENERATE_NEW,
+            target_track="ows",
+            target_difficulty=3,
+            requested_count=2,
+        )
+        for hw in ("Theist", "Atheist"):
+            LLMCandidate.objects.create(
+                job=rs_job,
+                action_type=LLMCandidate.ActionType.CREATE_ITEM,
+                item_type="ows",
+                headword=hw,
+                normalized_headword=hw.lower(),
+                payload=_valid_ows_payload(
+                    headword=hw,
+                    example_sentence=f"Example sentence mentioning {hw}.",
+                    example_sentences=[f"Example sentence mentioning {hw}."],
+                ),
+                state=LLMCandidate.State.DET_PASSED,
+                generator_family="gpt-oss",
+            )
+        rs_res = verify_candidates(
+            job_id=rs_job.id,
+            prompt_version="v2",
+            gateway_complete=_fake_verifier_ok(score=10.0, family="qwen"),
+        )
+        assert rs_job.id in rs_res["rubber_stamp_flagged_jobs"]
+        rs_job.refresh_from_db()
+        assert rs_job.rubber_stamp_flagged is True
+        rep = compute_pipeline_report()
+        assert any(j["id"] == rs_job.id for j in rep["rubber_stamp_flagged_jobs"])
+
+        # 4. promote_candidates TTY & flag guards
+        c_app = LLMCandidate.objects.create(
+            job=rs_job,
+            action_type=LLMCandidate.ActionType.CREATE_ITEM,
+            item_type="ows",
+            headword="Agnostic",
+            normalized_headword="agnostic",
+            payload=_valid_ows_payload(
+                headword="Agnostic",
+                example_sentence="An agnostic reserves judgement.",
+                example_sentences=["An agnostic reserves judgement."],
+            ),
+            state=LLMCandidate.State.APPROVED,
+            hindi_gloss_checked=True,
+        )
+        # Missing flag
+        with pytest.raises(CommandError, match="i-am-the-human-reviewer"):
+            call_command("promote_candidates", candidate_id=[c_app.id])
+
+        # Flag present, non-TTY stdin refused
+        fake_non_tty = io.StringIO("PROMOTE AS OWNER\n")
+        with patch("sys.stdin", fake_non_tty):
+            with pytest.raises(CommandError, match="TTY"):
+                call_command("promote_candidates", "--i-am-the-human-reviewer", candidate_id=[c_app.id])
+
+        # Flag + interactive TTY + confirmation succeeds
+        class _FakeTTY(io.StringIO):
+            def isatty(self):
+                return True
+
+        with patch("sys.stdin", _FakeTTY("PROMOTE AS OWNER\n")):
+            out = StringIO()
+            call_command(
+                "promote_candidates",
+                "--i-am-the-human-reviewer",
+                candidate_id=[c_app.id],
+                stdout=out,
+            )
+        assert VocabItem.objects.filter(headword="Agnostic", owner_verified=False, content_source="llm_promoted").exists()
+
+    def test_admin_guards_hindi_banner_and_hide_unverified_learner_pools(self, client, settings):
+        from practice.services.selector import generate_practice_batch
+        from quizzes.models import QuizPreset
+        from quizzes.services.grader import start_quiz_session
+        from study.services.fsrs_service import build_queue
+
+        staff = User.objects.create_superuser(email="owner@example.com", password="OwnerPassword!123")
+        staff_no_super = User.objects.create_user(
+            email="staffonly@example.com", password="StaffPassword!123", is_staff=True
+        )
+        normal_user = User.objects.create_user(email="learner2@example.com", password="UserPassword!123")
+        job = LLMGenerationJob.objects.create(
+            job_type=LLMGenerationJob.JobType.GENERATE_NEW,
+            target_track="ows",
+            target_difficulty=3,
+            requested_count=1,
+        )
+        cand = LLMCandidate.objects.create(
+            job=job,
+            action_type=LLMCandidate.ActionType.CREATE_ITEM,
+            item_type="ows",
+            headword="Altruist",
+            normalized_headword="altruist",
+            payload=_valid_ows_payload(hindi_gloss="परोपकारी"),
+            state=LLMCandidate.State.NEEDS_HUMAN_REVIEW,
+            verifier_score=0.85,
+            verifier_report={"hindi_gloss_verdict": "cannot_judge", "linguistic_source": "Oxford"},
+        )
+
+        row_app_url = reverse("admin:llm_pipeline_candidate_approve", args=[cand.id])
+        # Non-staff redirects to admin login; non-superuser staff hits 403 PermissionDenied
+        client.force_login(normal_user)
+        assert client.post(row_app_url, data={"hindi_gloss_checked": "1"}).status_code == 302
+        client.force_login(staff_no_super)
+        assert client.post(row_app_url, data={"hindi_gloss_checked": "1"}).status_code == 403
+
+        # Superuser with token Authorization header is also rejected (403)
+        client.force_login(staff)
+        assert (
+            client.post(
+                row_app_url,
+                data={"hindi_gloss_checked": "1"},
+                HTTP_AUTHORIZATION="Bearer fake-script-token",
+            ).status_code
+            == 403
+        )
+
+        # Interactive superuser session sees Hindi banner & must tick checkbox
+        change_url = reverse("admin:llm_pipeline_llmcandidate_change", args=[cand.id])
+        change_resp = client.get(change_url)
+        assert b"Hindi gloss: owner must check" in change_resp.content
+
+        # Row POST without checkbox fails & stays NEEDS_HUMAN_REVIEW
+        client.post(row_app_url, data={})
+        cand.refresh_from_db()
+        assert cand.state == LLMCandidate.State.NEEDS_HUMAN_REVIEW
+
+        # Row POST with checkbox succeeds
+        client.post(row_app_url, data={"hindi_gloss_checked": "1"})
+        cand.refresh_from_db()
+        assert cand.state == LLMCandidate.State.APPROVED
+        assert cand.hindi_gloss_checked is True
+
+        # Learner visibility: seed 5 curated synonyms + 1 unverified llm_promoted synonym
+        for idx, hw in enumerate(["Candid", "Frugal", "Lucid", "Urbane", "Wary"]):
+            VocabItem.objects.create(
+                item_type="synonym",
+                headword=hw,
+                slug=f"{hw.lower()}-syn",
+                part_of_speech="adjective",
+                meaning=f"Curated meaning of {hw}.",
+                synonyms=[f"syn{idx}a", f"syn{idx}b"],
+                antonyms=[f"ant{idx}a"],
+                example_sentence=f"Sample uses {hw}.",
+                example_sentences=[f"Sample uses {hw}."],
+                difficulty=2,
+                content_source=VocabItem.ContentSource.CURATED,
+                owner_verified=True,
+            )
+        unverified_llm = VocabItem.objects.create(
+            item_type="synonym",
+            headword="UnverifiedLLMSyn",
+            slug="unverified-llm-syn",
+            part_of_speech="adjective",
+            meaning="Unverified LLM promoted synonym.",
+            synonyms=["unv1", "unv2"],
+            antonyms=["opp1"],
+            example_sentence="UnverifiedLLMSyn is awaiting check.",
+            example_sentences=["UnverifiedLLMSyn is awaiting check."],
+            difficulty=2,
+            content_source=VocabItem.ContentSource.LLM_PROMOTED,
+            owner_verified=False,
+        )
+        preset, _ = QuizPreset.objects.get_or_create(
+            code="test_syn_preset",
+            defaults={
+                "name": "Test Syn",
+                "description": "Test",
+                "question_count": 5,
+                "seconds_per_question": 20,
+                "positive_mark": 2.0,
+                "negative_mark": 0.5,
+                "allowed_item_types": ["synonym"],
+            },
+        )
+
+        # When LLM_HIDE_UNVERIFIED_FROM_LEARNERS=False (default), unverified LLM item IS eligible in study
+        settings.LLM_HIDE_UNVERIFIED_FROM_LEARNERS = False
+        q_open = build_queue(normal_user, limit=50)
+        assert any(c.item.id == unverified_llm.id for c in q_open.cards)
+
+        # When True, excluded from Study, Quiz, AND Practice
+        settings.LLM_HIDE_UNVERIFIED_FROM_LEARNERS = True
+        q_hidden = build_queue(normal_user, limit=50)
+        assert all(c.item.id != unverified_llm.id for c in q_hidden.cards)
+
+        quiz_sess = start_quiz_session(
+            user=normal_user,
+            preset=preset,
+            mode="synonyms",
+            question_count=5,
+            seed=1,
+        )
+        assert all(q.item_id != unverified_llm.id for q in quiz_sess.questions.all())
+
+        prac_qs = generate_practice_batch(
+            user=normal_user,
+            track="synonyms",
+            count=5,
+            seed=1,
+        )
+        assert all(pq.item_id != unverified_llm.id for pq in prac_qs)
+
+        # Owner marks verified in VocabItemAdmin -> visible again even when True!
+        vocab_list_url = reverse("admin:vocab_vocabitem_changelist")
+        filter_resp = client.get(vocab_list_url + "?needs_owner_verification=needs_verification")
+        assert b"UnverifiedLLMSyn" in filter_resp.content
+        client.post(
+            vocab_list_url,
+            data={
+                "action": "mark_verified",
+                "_selected_action": [str(unverified_llm.id)],
+            },
+        )
+        unverified_llm.refresh_from_db()
+        assert unverified_llm.owner_verified is True
+        q_verified = build_queue(normal_user, limit=50)
+        assert any(c.item.id == unverified_llm.id for c in q_verified.cards)

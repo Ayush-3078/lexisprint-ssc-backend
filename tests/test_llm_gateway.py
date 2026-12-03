@@ -713,3 +713,102 @@ class TestWrapperAdminAndDiagnosticCommand:
         assert "openai/gpt-oss-120b | yes | 200" in net_txt
         assert "x-ratelimit-remaining-requests=999" in net_txt
         assert "gsk_TESTKEY_CLI_999999" not in net_txt
+
+    def test_reasoning_budget_doubling_retry_seed_and_ping_max_tokens(self, settings, monkeypatch):
+        _configure_gateway(
+            settings,
+            monkeypatch,
+            enabled=True,
+            groq_key="gsk_TESTKEY_REASONING_001",
+            groq_models=[
+                {"id": "openai/gpt-oss-120b", "family": "gpt-oss"},
+                {"id": "llama-standard-8b", "family": "llama"},
+            ],
+        )
+        settings.LLM_PING_REASONING_MODELS = ["gpt-oss", "qwen"]
+        settings.LLM_PING_REASONING_MAX_TOKENS = 1024
+        settings.LLM_REASONING_MAX_TOKENS_CAP = 512
+
+        sent_payloads: list[dict] = []
+
+        def transport_factory(provider: str):
+            def handler(request: httpx.Request) -> httpx.Response:
+                body = json.loads(request.content.decode())
+                sent_payloads.append(body)
+                if body.get("max_tokens") == 128:
+                    return httpx.Response(
+                        400,
+                        json={"error": {"message": "Failed to validate JSON. See 'failed_generation'."}},
+                    )
+                return _openai_ok_response('{"headword":"Concise","approved":true}')
+
+            return httpx.MockTransport(handler)
+
+        resp = complete(
+            "fast",
+            "sys",
+            "usr",
+            json_schema=SAMPLE_SCHEMA,
+            prompt_version="v1",
+            max_tokens=128,
+            seed=42,
+            transport_factory=transport_factory,
+            circuit_breakers=CircuitBreakerRegistry(),
+            model_cooldowns=ModelCooldownRegistry(),
+            rate_limiter=TokenBucketLimiter(),
+        )
+        assert resp.parsed_json == {"headword": "Concise", "approved": True}
+        assert [p["max_tokens"] for p in sent_payloads] == [128, 256]
+        assert all(p.get("seed") == 42 for p in sent_payloads)
+
+        # Also test finish_reason=="length" triggers one doubled retry capped at LLM_REASONING_MAX_TOKENS_CAP
+        trunc_max_tokens: list[int] = []
+
+        def trunc_transport_factory(provider: str):
+            def handler(request: httpx.Request) -> httpx.Response:
+                body = json.loads(request.content.decode())
+                trunc_max_tokens.append(body["max_tokens"])
+                if body["max_tokens"] < 512:
+                    return httpx.Response(
+                        200,
+                        json={
+                            "choices": [{"message": {"content": '{"headword":'}, "finish_reason": "length"}],
+                            "usage": {"prompt_tokens": 10, "completion_tokens": body["max_tokens"]},
+                        },
+                    )
+                return _openai_ok_response('{"headword":"Complete","approved":true}')
+
+            return httpx.MockTransport(handler)
+
+        resp2 = complete(
+            "fast",
+            "sys",
+            "usr",
+            json_schema=SAMPLE_SCHEMA,
+            prompt_version="v1",
+            max_tokens=300,
+            transport_factory=trunc_transport_factory,
+            circuit_breakers=CircuitBreakerRegistry(),
+            model_cooldowns=ModelCooldownRegistry(),
+            rate_limiter=TokenBucketLimiter(),
+        )
+        assert resp2.parsed_json == {"headword": "Complete", "approved": True}
+        assert trunc_max_tokens == [300, 512]
+
+        # Check check_llm_providers --ping sends 1024 for gpt-oss and 64 for non-reasoning model
+        ping_tokens_by_model: dict[str, int] = {}
+
+        def ping_transport(provider: str):
+            def handler(request: httpx.Request) -> httpx.Response:
+                body = json.loads(request.content.decode())
+                ping_tokens_by_model[body["model"]] = body["max_tokens"]
+                return _openai_ok_response('{"ok": true}')
+
+            return httpx.MockTransport(handler)
+
+        cmd = CheckProvidersCommand(transport_factory=ping_transport)
+        out_ping = StringIO()
+        cmd.stdout = out_ping
+        cmd.stderr = StringIO()
+        call_command(cmd, ping=True, stdout=out_ping)
+        assert ping_tokens_by_model == {"openai/gpt-oss-120b": 1024, "llama-standard-8b": 64}

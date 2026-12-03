@@ -1,0 +1,58 @@
+{
+  "type": "object",
+  "properties": {
+    "meaning_accuracy": { "type": "number", "minimum": 0, "maximum": 10 },
+    "synonym_antonym_precision": { "type": "number", "minimum": 0, "maximum": 10 },
+    "pos_consistency": { "type": "number", "minimum": 0, "maximum": 10 },
+    "example_naturalness": { "type": "number", "minimum": 0, "maximum": 10 },
+    "ssc_cgl_utility": { "type": "number", "minimum": 0, "maximum": 10 },
+    "overall_score": { "type": "number", "minimum": 0, "maximum": 10 },
+    "term_verdicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": { "type": "string", "enum": ["synonyms", "antonyms"] },
+          "term": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "verdict": { "type": "string", "enum": ["accurate", "questionable", "wrong"] },
+          "reason": { "type": "string", "minLength": 3, "maxLength": 240 }
+        },
+        "required": ["field", "term", "verdict", "reason"],
+        "additionalProperties": false
+      }
+    },
+    "hindi_gloss_verdict": {
+      "type": "string",
+      "enum": ["correct", "questionable", "wrong", "cannot_judge"]
+    },
+    "hindi_gloss_reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+    "linguistic_source": { "type": "string", "minLength": 5, "maxLength": 160 },
+    "critical_flags": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 80 }
+    },
+    "suggested_fixes": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 240 }
+    },
+    "reasoning": { "type": "string", "minLength": 15, "maxLength": 1200 },
+    "pass_recommendation": { "type": "boolean" }
+  },
+  "required": [
+    "meaning_accuracy",
+    "synonym_antonym_precision",
+    "pos_consistency",
+    "example_naturalness",
+    "ssc_cgl_utility",
+    "overall_score",
+    "term_verdicts",
+    "hindi_gloss_verdict",
+    "hindi_gloss_reason",
+    "linguistic_source",
+    "critical_flags",
+    "suggested_fixes",
+    "reasoning",
+    "pass_recommendation"
+  ],
+  "additionalProperties": false
+}

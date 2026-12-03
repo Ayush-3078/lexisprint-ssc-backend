@@ -1,0 +1,5 @@
+Audit this vocabulary candidate carefully using the v2 rubric (action_type={action_type}, target_item_type={item_type}).
+
+Check EVERY synonym and antonym individually in `term_verdicts`, judge `hindi_gloss` separately in `hindi_gloss_verdict` (use `cannot_judge` if unsure), quote exact problematic terms, and record `linguistic_source`.
+
+{wrapped_candidate}

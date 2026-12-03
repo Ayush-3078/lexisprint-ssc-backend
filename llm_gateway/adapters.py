@@ -139,6 +139,7 @@ class BaseProviderAdapter(ABC):
         json_schema: dict[str, Any] | None = None,
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        seed: int | None = None,
     ) -> LLMResponse:
         raise NotImplementedError
 
@@ -162,6 +163,7 @@ class GeminiAdapter(BaseProviderAdapter):
         json_schema: dict[str, Any] | None = None,
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        seed: int | None = None,
     ) -> LLMResponse:
         clean_model = model[7:] if model.startswith("models/") else model
         url = f"{self.base_url}/models/{clean_model}:generateContent"
@@ -173,6 +175,8 @@ class GeminiAdapter(BaseProviderAdapter):
             "temperature": temperature,
             "maxOutputTokens": max_tokens,
         }
+        if seed is not None:
+            gen_cfg["seed"] = int(seed)
         if json_mode or json_schema is not None:
             gen_cfg["responseMimeType"] = "application/json"
         if json_schema is not None:
@@ -312,6 +316,7 @@ class OpenAICompatibleAdapter(BaseProviderAdapter):
         json_schema: dict[str, Any] | None = None,
         max_tokens: int = 1024,
         temperature: float = 0.2,
+        seed: int | None = None,
     ) -> LLMResponse:
         url = f"{self.base_url}/chat/completions"
         headers = {
@@ -330,6 +335,8 @@ class OpenAICompatibleAdapter(BaseProviderAdapter):
             "max_tokens": max_tokens,
             "stream": False,
         }
+        if seed is not None:
+            payload["seed"] = int(seed)
         if json_schema is not None and self.supports_json_schema:
             payload["response_format"] = {
                 "type": "json_schema",

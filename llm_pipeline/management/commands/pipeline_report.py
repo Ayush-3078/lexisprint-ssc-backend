@@ -8,7 +8,7 @@ from llm_pipeline.services import compute_pipeline_report
 
 
 class Command(BaseCommand):
-    help = "Report inventory counts by content_source, topic_plan coverage, staging queue, and daily LLM usage."
+    help = "Report inventory counts, topic_plan coverage, staging queue, calibration, rubber-stamping, and daily LLM usage."
 
     def add_arguments(self, parser):
         parser.add_argument("--json", action="store_true", help="Emit raw JSON report.")
@@ -22,6 +22,7 @@ class Command(BaseCommand):
         self.stdout.write("=== LexiSprint LLM Pipeline Report ===")
         self.stdout.write(f"VocabItem total: {report['vocab_total']}")
         self.stdout.write(f"  By content_source: {report['vocab_by_content_source']}")
+        self.stdout.write(f"  LLM-promoted awaiting owner_verified: {report['unverified_llm_promoted']}")
         self.stdout.write("  By item_type & content_source:")
         for item_type, sources in sorted(report["vocab_by_type_and_source"].items()):
             self.stdout.write(f"    {item_type}: {sources}")
@@ -38,6 +39,23 @@ class Command(BaseCommand):
 
         self.stdout.write(f"Candidates by state: {report['candidates_by_state']}")
         self.stdout.write(f"Jobs by status: {report['jobs_by_status']}")
+        if report["rubber_stamp_flagged_jobs"]:
+            self.stdout.write("WARNING — Rubber-stamp flagged jobs:")
+            for j in report["rubber_stamp_flagged_jobs"]:
+                self.stdout.write(f"  Job #{j['id']} ({j['target_track']}): {j['note']}")
+        else:
+            self.stdout.write("Rubber-stamp guard: clean (no flagged batches)")
+
+        cal = report.get("latest_calibration")
+        if cal:
+            self.stdout.write(
+                f"Latest calibration ({cal['file']}, {cal['timestamp_utc']}): "
+                f"overall_pass={cal['overall_pass']}, instability_rate={cal['instability_rate']}, "
+                f"orig_24={cal['original_24']}, full_36={cal['full_36']}"
+            )
+        else:
+            self.stdout.write("Latest calibration: (none recorded yet)")
+
         usage = report["daily_usage"]
         self.stdout.write(
             f"Daily LLM usage ({usage['date']}): "

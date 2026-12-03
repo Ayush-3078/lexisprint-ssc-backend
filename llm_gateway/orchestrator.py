@@ -166,6 +166,23 @@ def resolve_candidates(
     return candidates
 
 
+def _looks_like_reasoning_json_truncation(exc: BadRequest) -> bool:
+    msg = (exc.message or "").lower()
+    return (
+        "failed to validate json" in msg
+        or "failed_generation" in msg
+        or ("json" in msg and ("max_tokens" in msg or "length" in msg or "truncat" in msg))
+    )
+
+
+def _response_truncated_for_reasoning(resp: LLMResponse) -> bool:
+    if resp.finish_reason == "length":
+        return True
+    if not (resp.text or "").strip():
+        return True
+    return False
+
+
 def complete(
     role: str,
     system: str,
@@ -178,6 +195,7 @@ def complete(
     json_mode: bool = False,
     max_tokens: int = 1024,
     temperature: float = 0.2,
+    seed: int | None = None,
     bypass_kill_switch: bool = False,
     transport_factory: Callable[[str], httpx.BaseTransport | None] | None = None,
     circuit_breakers: CircuitBreakerRegistry = DEFAULT_CIRCUIT_BREAKERS,
@@ -240,6 +258,10 @@ def complete(
             )
 
         move_to_next_candidate = False
+        current_max_tokens = int(max_tokens)
+        reasoning_cap = max(current_max_tokens, int(getattr(settings, "LLM_REASONING_MAX_TOKENS_CAP", 4096)))
+        budget_doubled_once = False
+
         for attempt in range(max_retries + 1):
             try:
                 rate_limiter.acquire(cand.provider, cand.rpm, wait=True)
@@ -269,8 +291,9 @@ def complete(
                     user=user,
                     json_mode=need_json,
                     json_schema=json_schema,
-                    max_tokens=max_tokens,
+                    max_tokens=current_max_tokens,
                     temperature=temperature,
+                    seed=seed,
                 )
             except AuthError as exc:
                 _log_usage(
@@ -325,6 +348,18 @@ def complete(
                     output_tokens=0,
                     retry_count=attempt,
                 )
+                if need_json and not budget_doubled_once and _looks_like_reasoning_json_truncation(exc):
+                    doubled = min(current_max_tokens * 2, reasoning_cap)
+                    if doubled > current_max_tokens:
+                        logger.warning(
+                            "Reasoning/JSON budget likely exhausted on %s (%s); retrying once with max_tokens=%d.",
+                            cand.model,
+                            exc.message,
+                            doubled,
+                        )
+                        current_max_tokens = doubled
+                        budget_doubled_once = True
+                        continue
                 last_error = exc
                 move_to_next_candidate = True
                 break
@@ -405,6 +440,35 @@ def complete(
                     rate_limit_headers=resp.rate_limit_headers,
                 )
 
+            # If a reasoning model exhausted max_tokens before emitting valid JSON, double once before repair
+            if need_json and not budget_doubled_once and _response_truncated_for_reasoning(resp):
+                doubled = min(current_max_tokens * 2, reasoning_cap)
+                if doubled > current_max_tokens:
+                    logger.warning(
+                        "Truncated/empty JSON response on %s (finish_reason=%s); retrying once with max_tokens=%d.",
+                        cand.model,
+                        resp.finish_reason,
+                        doubled,
+                    )
+                    current_max_tokens = doubled
+                    budget_doubled_once = True
+                    rate_limiter.acquire(cand.provider, cand.rpm, wait=True)
+                    try:
+                        resp = adapter.complete(
+                            model=cand.model,
+                            system=effective_system,
+                            user=user,
+                            json_mode=need_json,
+                            json_schema=json_schema,
+                            max_tokens=current_max_tokens,
+                            temperature=temperature,
+                            seed=seed,
+                        )
+                    except BadRequest as doubled_err:
+                        last_error = doubled_err
+                        move_to_next_candidate = True
+                        break
+
             # Structured JSON parse & jsonschema validation + ONE repair retry
             try:
                 parsed = _validate_structured(resp.text, json_schema)
@@ -437,8 +501,9 @@ def complete(
                         user=repair_prompt,
                         json_mode=True,
                         json_schema=json_schema,
-                        max_tokens=max_tokens,
+                        max_tokens=current_max_tokens,
                         temperature=0.1,
+                        seed=seed,
                     )
                 except LLMError as repair_http_err:
                     _log_usage(

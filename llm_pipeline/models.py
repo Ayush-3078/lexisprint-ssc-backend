@@ -60,6 +60,8 @@ class LLMGenerationJob(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    rubber_stamp_flagged = models.BooleanField(default=False, db_index=True)
+    rubber_stamp_note = models.CharField(max_length=240, blank=True, default="")
     error_summary = models.TextField(blank=True, default="")
 
     class Meta:
@@ -132,12 +134,14 @@ class LLMCandidate(models.Model):
     generator_family = models.CharField(max_length=64, blank=True, default="")
     verifier_provider = models.CharField(max_length=32, blank=True, default="")
     verifier_model = models.CharField(max_length=128, blank=True, default="")
+    prompt_version = models.CharField(max_length=32, default="v2")
     verifier_score = models.FloatField(
         null=True,
         blank=True,
         validators=[MinValueValidator(0.0), MaxValueValidator(1.0)],
     )
     verifier_report = models.JSONField(default=dict, blank=True)
+    hindi_gloss_checked = models.BooleanField(default=False)
     reviewed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,

@@ -15,7 +15,7 @@ from accounts.models import DEFAULT_FOCUS_TRACKS, LearnerProfile, User, UserPref
 from study.models import ReviewLog, UserItemProgress
 from study.services.streak import IST_TZ, ensure_utc, ist_day_bounds, record_study_activity
 from study.services.weakness import get_weak_item_ids
-from vocab.models import VocabItem
+from vocab.models import VocabItem, learner_visible_vocab_q
 from vocab.utils import normalize_headword
 
 MAX_REACTION_MS = 120_000
@@ -272,6 +272,7 @@ def build_queue(
     if mode in {"leech", "bookmarked", "weak"}:
         if mode == "leech":
             progress_qs = UserItemProgress.objects.filter(
+                learner_visible_vocab_q("item__"),
                 user=user,
                 item__is_active=True,
                 is_leech=True,
@@ -292,6 +293,7 @@ def build_queue(
         elif mode == "bookmarked":
             rows = list(
                 UserItemProgress.objects.filter(
+                    learner_visible_vocab_q("item__"),
                     user=user,
                     item__is_active=True,
                     is_bookmarked=True,
@@ -317,7 +319,11 @@ def build_queue(
                 ).select_related("item")
             }
             weak_items = list(
-                VocabItem.objects.filter(id__in=weak_ids, is_active=True)
+                VocabItem.objects.filter(
+                    learner_visible_vocab_q(),
+                    id__in=weak_ids,
+                    is_active=True,
+                )
                 .prefetch_related("pyq_tags")[:capped_limit]
             )
             weak_items.sort(
@@ -347,6 +353,7 @@ def build_queue(
 
     due_qs = (
         UserItemProgress.objects.filter(
+            learner_visible_vocab_q("item__"),
             user=user,
             item__is_active=True,
             last_review__isnull=False,
@@ -386,7 +393,7 @@ def build_queue(
 
         candidate_limit = max(new_fetch_limit * 5, 80)
         candidate_items = list(
-            VocabItem.objects.filter(is_active=True)
+            VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True)
             .exclude(id__in=reviewed_item_ids)
             .prefetch_related("pyq_tags")
             .order_by("-frequency_score", "difficulty", "id")[:candidate_limit]
@@ -465,6 +472,7 @@ def get_study_summary(user: User, *, now: datetime | None = None) -> dict[str, A
     day_start_utc, day_end_utc, _ = _ist_day_bounds(now_utc)
 
     due_count = UserItemProgress.objects.filter(
+        learner_visible_vocab_q("item__"),
         user=user,
         item__is_active=True,
         last_review__isnull=False,

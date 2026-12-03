@@ -182,6 +182,10 @@ def _parse_model_specs(env_name: str, default_family: str) -> list[dict[str, str
 
 LLM_ENABLED = _env_bool("LLM_ENABLED", default=False)
 LLM_AUTO_APPROVE_ENRICHMENT = _env_bool("LLM_AUTO_APPROVE_ENRICHMENT", default=False)
+LLM_HIDE_UNVERIFIED_FROM_LEARNERS = _env_bool("LLM_HIDE_UNVERIFIED_FROM_LEARNERS", default=False)
+LLM_PING_REASONING_MODELS = _env_list("LLM_PING_REASONING_MODELS", "gpt-oss,qwen")
+LLM_PING_REASONING_MAX_TOKENS = int(os.getenv("LLM_PING_REASONING_MAX_TOKENS", "1024"))
+LLM_REASONING_MAX_TOKENS_CAP = int(os.getenv("LLM_REASONING_MAX_TOKENS_CAP", "4096"))
 LLM_DAILY_REQUEST_CAP = int(os.getenv("LLM_DAILY_REQUEST_CAP", "200"))
 LLM_DAILY_TOKEN_CAP = int(os.getenv("LLM_DAILY_TOKEN_CAP", "500000"))
 LLM_REQUEST_TIMEOUT_S = float(os.getenv("LLM_REQUEST_TIMEOUT_S", "30"))

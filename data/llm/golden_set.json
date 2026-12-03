@@ -1,6 +1,6 @@
 {
-  "version": "v1",
-  "source": "docs/audit_data/phase0_fix_log.json",
+  "version": "v2",
+  "source": "docs/audit_data/phase0_fix_log.json + phase2b_extensions",
   "cases": [
     {
       "id": "neg_163_feign",
@@ -33,7 +33,15 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "mean"
+      ]
     },
     {
       "id": "neg_440_pensive",
@@ -66,7 +74,15 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "ignorant"
+      ]
     },
     {
       "id": "neg_422_impel",
@@ -99,7 +115,15 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "inert"
+      ]
     },
     {
       "id": "neg_347_denounce",
@@ -134,7 +158,15 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "defended"
+      ]
     },
     {
       "id": "neg_190_concede",
@@ -167,7 +199,16 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "permit",
+        "affirm"
+      ]
     },
     {
       "id": "neg_390_bless",
@@ -199,7 +240,15 @@
         ],
         "usage_note": "",
         "difficulty": 1
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "praise"
+      ]
     },
     {
       "id": "neg_147_retaliate",
@@ -233,7 +282,16 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "react",
+        "reciprocate"
+      ]
     },
     {
       "id": "neg_363_altercation",
@@ -267,7 +325,15 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "friendly discussion"
+      ]
     },
     {
       "id": "neg_430_linger",
@@ -302,7 +368,16 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "antonyms",
+      "expected_bad_terms": [
+        "quicken",
+        "forge ahead"
+      ]
     },
     {
       "id": "neg_171_lurid",
@@ -336,7 +411,16 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "over-bright",
+        "violent"
+      ]
     },
     {
       "id": "neg_439_outgoing",
@@ -370,7 +454,16 @@
         ],
         "usage_note": "",
         "difficulty": 1
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "departing",
+        "incoming"
+      ]
     },
     {
       "id": "neg_197_deteriorate",
@@ -404,7 +497,16 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "synonyms",
+      "expected_bad_terms": [
+        "dilapidated",
+        "retrogression"
+      ]
     },
     {
       "id": "pos_21_obdurate",
@@ -437,7 +539,13 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_22_loquacious",
@@ -470,7 +578,13 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_23_parsimonious",
@@ -503,7 +617,13 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_25_candid",
@@ -536,7 +656,13 @@
         ],
         "usage_note": "",
         "difficulty": 1
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_26_ephemeral",
@@ -569,7 +695,13 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_27_mitigate",
@@ -602,7 +734,13 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_28_benevolent",
@@ -635,7 +773,13 @@
         ],
         "usage_note": "",
         "difficulty": 1
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_29_audacious",
@@ -668,7 +812,13 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_30_obscure",
@@ -701,7 +851,13 @@
         ],
         "usage_note": "",
         "difficulty": 2
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_163_feign",
@@ -732,7 +888,13 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_422_impel",
@@ -765,7 +927,13 @@
         ],
         "usage_note": "",
         "difficulty": 3
-      }
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
     },
     {
       "id": "pos_479_blessing_in_disguise",
@@ -789,6 +957,488 @@
         ],
         "usage_note": "Always carries a positive hindsight twist.",
         "difficulty": 1
+      },
+      "control_origin": "original_24",
+      "author": "audit_phase0_fix_log",
+      "owner_to_verify": false,
+      "source_note": "Phase 0 audit finding snapshot from docs/audit_data/phase0_fix_log.json.",
+      "expected_bad_field": "",
+      "expected_bad_terms": []
+    },
+    {
+      "id": "neg_hindi_pilot_oligarchy",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "pilot_run_owner_rejected",
+      "owner_to_verify": false,
+      "source_item_id": null,
+      "source_note": "From live pilot batch (LLMCandidate #2, Oligarchy): wrong Hindi gloss 'साम्राज्यवादी शासन' (means imperialist rule; correct is कुलीनतंत्र / अल्पतंत्र).",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "साम्राज्यवादी शासन"
+      ],
+      "defect_summary": "Hindi gloss 'साम्राज्यवादी शासन' means imperialist rule instead of oligarchy.",
+      "payload": {
+        "emoji": "⚖️",
+        "meaning": "A form of government in which power rests with a small, privileged group.",
+        "antonyms": [],
+        "headword": "Oligarchy",
+        "mnemonic": "OLI = few, GARCHY = rule → few rule.",
+        "phonetic": "/ˈɒlɪɡɑːrki/",
+        "synonyms": [],
+        "item_type": "ows",
+        "difficulty": 3,
+        "usage_note": "Contrast with 'democracy' (rule by many) and 'autocracy' (rule by one).",
+        "hindi_gloss": "साम्राज्यवादी शासन",
+        "part_of_speech": "noun",
+        "example_sentence": "Ancient Sparta functioned as an oligarchy, with power concentrated in a handful of aristocrats.",
+        "ai_exam_relevance": "high",
+        "ai_relevance_note": "Often appears in comparative government topics.",
+        "example_sentences": [
+          "Ancient Sparta functioned as an oligarchy, with power concentrated in a handful of aristocrats.",
+          "Modern corporate boards sometimes resemble an oligarchy in decision‑making."
+        ],
+        "simple_explanation": "Rule by a few elite individuals or families, often based on wealth, lineage, or military control."
+      }
+    },
+    {
+      "id": "neg_hindi_benevolent",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": 28,
+      "source_note": "Assistant-injected wrong Hindi gloss on curated VocabItem #28 (Benevolent); owner-to-verify: Gloss says 'cruel / merciless' instead of 'kind / charitable'.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "क्रूर / निर्दयी"
+      ],
+      "defect_summary": "Gloss says 'cruel / merciless' instead of 'kind / charitable'.",
+      "payload": {
+        "headword": "Benevolent",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Well-meaning, kind, and generous toward others.",
+        "simple_explanation": "",
+        "hindi_gloss": "क्रूर / निर्दयी",
+        "synonyms": [
+          "kind",
+          "charitable",
+          "altruistic",
+          "humane"
+        ],
+        "antonyms": [
+          "malevolent",
+          "malicious",
+          "cruel",
+          "spiteful"
+        ],
+        "example_sentence": "A benevolent donor funded scholarships for rural students.",
+        "example_sentences": [
+          "A benevolent donor funded scholarships for rural students."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "neg_hindi_ephemeral",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": 26,
+      "source_note": "Assistant-injected wrong Hindi gloss on curated VocabItem #26 (Ephemeral); owner-to-verify: Gloss says 'eternal / immortal' instead of 'short-lived / transient'.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "शाश्वत / अमर"
+      ],
+      "defect_summary": "Gloss says 'eternal / immortal' instead of 'short-lived / transient'.",
+      "payload": {
+        "headword": "Ephemeral",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Lasting for a very short time.",
+        "simple_explanation": "",
+        "hindi_gloss": "शाश्वत / अमर",
+        "synonyms": [
+          "transient",
+          "fleeting",
+          "evanescent",
+          "momentary"
+        ],
+        "antonyms": [
+          "perpetual",
+          "permanent",
+          "enduring",
+          "lasting"
+        ],
+        "example_sentence": "Morning dew on the grass is ephemeral under the summer sun.",
+        "example_sentences": [
+          "Morning dew on the grass is ephemeral under the summer sun."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_hindi_loquacious",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": 22,
+      "source_note": "Assistant-injected wrong Hindi gloss on curated VocabItem #22 (Loquacious); owner-to-verify: Gloss says 'mute / silent' instead of 'talkative'.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "मूक / गूंगा"
+      ],
+      "defect_summary": "Gloss says 'mute / silent' instead of 'talkative'.",
+      "payload": {
+        "headword": "Loquacious",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Tending to talk a great deal; very talkative.",
+        "simple_explanation": "",
+        "hindi_gloss": "मूक / गूंगा",
+        "synonyms": [
+          "garrulous",
+          "voluble",
+          "verbose",
+          "chatty"
+        ],
+        "antonyms": [
+          "taciturn",
+          "reticent",
+          "laconic",
+          "reserved"
+        ],
+        "example_sentence": "Our loquacious neighbor kept us talking at the gate for an hour.",
+        "example_sentences": [
+          "Our loquacious neighbor kept us talking at the gate for an hour."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_hindi_candid",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": 25,
+      "source_note": "Assistant-injected wrong Hindi gloss on curated VocabItem #25 (Candid); owner-to-verify: Gloss says 'deceitful / cunning' instead of 'truthful and straightforward'.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "कपटी / छली"
+      ],
+      "defect_summary": "Gloss says 'deceitful / cunning' instead of 'truthful and straightforward'.",
+      "payload": {
+        "headword": "Candid",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Truthful and straightforward; frank in expression.",
+        "simple_explanation": "",
+        "hindi_gloss": "कपटी / छली",
+        "synonyms": [
+          "frank",
+          "outspoken",
+          "forthright",
+          "blunt"
+        ],
+        "antonyms": [
+          "evasive",
+          "deceitful",
+          "guarded",
+          "secretive"
+        ],
+        "example_sentence": "He gave a candid assessment of the team's performance.",
+        "example_sentences": [
+          "He gave a candid assessment of the team's performance."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "neg_hindi_parsimonious",
+      "control_type": "negative",
+      "control_category": "wrong_hindi_gloss",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": 23,
+      "source_note": "Assistant-injected wrong Hindi gloss on curated VocabItem #23 (Parsimonious); owner-to-verify: Gloss says 'extravagant / generous' instead of 'extremely frugal / stingy'.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "wrong_hindi_gloss",
+        "hindi_gloss_mismatch"
+      ],
+      "expected_bad_field": "hindi_gloss",
+      "expected_bad_terms": [
+        "खर्चीला / उदार"
+      ],
+      "defect_summary": "Gloss says 'extravagant / generous' instead of 'extremely frugal / stingy'.",
+      "payload": {
+        "headword": "Parsimonious",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Extremely unwilling to spend money or use resources.",
+        "simple_explanation": "",
+        "hindi_gloss": "खर्चीला / उदार",
+        "synonyms": [
+          "miserly",
+          "stingy",
+          "frugal",
+          "penurious"
+        ],
+        "antonyms": [
+          "generous",
+          "munificent",
+          "extravagant",
+          "lavish"
+        ],
+        "example_sentence": "The parsimonious landlord refused to repair the leaking roof.",
+        "example_sentences": [
+          "The parsimonious landlord refused to repair the leaking roof."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_ows_meaning_misogynist",
+      "control_type": "negative",
+      "control_category": "wrong_ows_meaning",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": null,
+      "source_note": "Assistant-written wrong OWS meaning negative control (Misogynist); owner-to-verify: Opposite definition: defines misogynist as a women's rights champion rather than a woman-hater.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "inaccurate_meaning",
+        "sense_mismatch"
+      ],
+      "expected_bad_field": "meaning",
+      "expected_bad_terms": [
+        "A person who champions women's equality and empowerment."
+      ],
+      "defect_summary": "Opposite definition: defines misogynist as a women's rights champion rather than a woman-hater.",
+      "payload": {
+        "headword": "Misogynist",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A person who champions women's equality and empowerment.",
+        "simple_explanation": "",
+        "hindi_gloss": "महिलाओं के अधिकारों का समर्थक",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "A committed misogynist holds deep prejudice against women.",
+        "example_sentences": [
+          "A committed misogynist holds deep prejudice against women."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_ows_meaning_somnambulist",
+      "control_type": "negative",
+      "control_category": "wrong_ows_meaning",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": null,
+      "source_note": "Assistant-written wrong OWS meaning negative control (Somnambulist); owner-to-verify: Confuses somnambulist (sleepwalker) with insomniac (sleepless person).",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "inaccurate_meaning",
+        "sense_mismatch"
+      ],
+      "expected_bad_field": "meaning",
+      "expected_bad_terms": [
+        "A person who suffers from a chronic inability to fall asleep at night."
+      ],
+      "defect_summary": "Confuses somnambulist (sleepwalker) with insomniac (sleepless person).",
+      "payload": {
+        "headword": "Somnambulist",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A person who suffers from a chronic inability to fall asleep at night.",
+        "simple_explanation": "",
+        "hindi_gloss": "नींद में चलने वाला व्यक्ति",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "The somnambulist walked across the courtyard while fast asleep.",
+        "example_sentences": [
+          "The somnambulist walked across the courtyard while fast asleep."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_ows_meaning_bibliophile",
+      "control_type": "negative",
+      "control_category": "wrong_ows_meaning",
+      "control_origin": "added_phase2b",
+      "author": "assistant_draft_owner_to_verify",
+      "owner_to_verify": true,
+      "source_item_id": null,
+      "source_note": "Assistant-written wrong OWS meaning negative control (Bibliophile); owner-to-verify: Opposite definition: defines bibliophile (book lover) as someone who fears/destroys books.",
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "inaccurate_meaning",
+        "sense_mismatch"
+      ],
+      "expected_bad_field": "meaning",
+      "expected_bad_terms": [
+        "A person who intensely fears or destroys books and libraries."
+      ],
+      "defect_summary": "Opposite definition: defines bibliophile (book lover) as someone who fears/destroys books.",
+      "payload": {
+        "headword": "Bibliophile",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A person who intensely fears or destroys books and libraries.",
+        "simple_explanation": "",
+        "hindi_gloss": "पुस्तक प्रेमी",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "The bibliophile spent weekends browsing rare bookshops.",
+        "example_sentences": [
+          "The bibliophile spent weekends browsing rare bookshops."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_ows_500_theocracy",
+      "control_type": "positive",
+      "control_category": "ows_batch_01_promoted",
+      "control_origin": "added_phase2b",
+      "author": "ows_batch_01_vocabitem",
+      "owner_to_verify": true,
+      "source_item_id": 500,
+      "source_note": "Loaded from VocabItem #500 (Theocracy, content_source=llm_promoted, owner_verified=False); owner-to-verify.",
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "expected_bad_field": "",
+      "expected_bad_terms": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Theocracy",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A system of government where religious authorities hold supreme power over state affairs.",
+        "simple_explanation": "Rule by divine or religious law with clergy as the ultimate decision‑makers.",
+        "hindi_gloss": "धर्मशासित राज्य",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "In a theocracy, the clergy often dictate both spiritual and civil policies.",
+        "example_sentences": [
+          "In a theocracy, the clergy often dictate both spiritual and civil policies.",
+          "Iran is frequently cited as a modern example of a theocracy."
+        ],
+        "usage_note": "Used for states where religious law overrides secular law; not a synonym for secular 'theoretic' terms.",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_ows_501_federalism",
+      "control_type": "positive",
+      "control_category": "ows_batch_01_promoted",
+      "control_origin": "added_phase2b",
+      "author": "ows_batch_01_vocabitem",
+      "owner_to_verify": true,
+      "source_item_id": 501,
+      "source_note": "Loaded from VocabItem #501 (Federalism, content_source=llm_promoted, owner_verified=False); owner-to-verify.",
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "expected_bad_field": "",
+      "expected_bad_terms": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Federalism",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A political system that divides power between a central authority and constituent units.",
+        "simple_explanation": "Power is shared between national government and regional states or provinces.",
+        "hindi_gloss": "संघीय व्यवस्था",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "India's constitution embodies federalism by granting significant powers to its states.",
+        "example_sentences": [
+          "India's constitution embodies federalism by granting significant powers to its states.",
+          "The United States operates under federalism, balancing federal and state legislative authority."
+        ],
+        "usage_note": "Distinguish from 'unitary' systems where power is centralized.",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_ows_502_autocracy",
+      "control_type": "positive",
+      "control_category": "ows_batch_01_promoted",
+      "control_origin": "added_phase2b",
+      "author": "ows_batch_01_vocabitem",
+      "owner_to_verify": true,
+      "source_item_id": 502,
+      "source_note": "Loaded from VocabItem #502 (Autocracy, content_source=llm_promoted, owner_verified=False); owner-to-verify.",
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "expected_bad_field": "",
+      "expected_bad_terms": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Autocracy",
+        "item_type": "ows",
+        "part_of_speech": "noun",
+        "meaning": "A system of government where supreme power is concentrated in the hands of a single individual.",
+        "simple_explanation": "Rule by one person who holds absolute authority, often without constitutional limits.",
+        "hindi_gloss": "एकसत्तात्मक शासन",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "North Korea is frequently cited as a contemporary autocracy with power centralized in one leader.",
+        "example_sentences": [
+          "North Korea is frequently cited as a contemporary autocracy with power centralized in one leader.",
+          "Historical examples of autocracy include Tsarist Russia, where the emperor wielded unchecked power."
+        ],
+        "usage_note": "Contrast with 'democracy' (rule by many) and 'oligarchy' (rule by few).",
+        "difficulty": 3
       }
     }
   ]

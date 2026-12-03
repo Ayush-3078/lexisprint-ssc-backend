@@ -8,7 +8,7 @@ from typing import Sequence
 from rest_framework.exceptions import ValidationError
 
 from quizzes.models import QuizQuestion
-from vocab.models import VocabItem
+from vocab.models import VocabItem, is_item_visible_to_learners
 from vocab.services.question_generator import GeneratedQuestion, build_question_for_item
 from vocab.utils import normalize_headword
 
@@ -43,7 +43,7 @@ def generate_questions(
     eligible: list[tuple[VocabItem, str]] = []
     seen_ids: set[int] = set()
     for item in target_items:
-        if not item.is_active or item.id in seen_ids:
+        if not is_item_visible_to_learners(item) or item.id in seen_ids:
             continue
         qtype = _question_type_for_item(item)
         if qtype is not None:

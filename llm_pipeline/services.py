@@ -1,8 +1,10 @@
 """Core orchestration services for staging, validating, verifying, and promoting LLM vocabulary items."""
 from __future__ import annotations
 
+import copy
 import json
 import math
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -17,9 +19,12 @@ from llm_gateway.orchestrator import complete, is_gateway_enabled, resolve_candi
 from llm_gateway.security import UNTRUSTED_DATA_SYSTEM_PREAMBLE, wrap_untrusted
 from llm_gateway.types import LLMDisabledError, LLMError, NoEligibleModel, RateLimited
 from llm_pipeline.models import LLMCandidate, LLMGenerationJob, LLMPromotionAuditLog
-from llm_pipeline.prompts.v1.loader import (
+from llm_pipeline.prompts import (
     PROMPT_VERSION,
+    V1_PROMPT_VERSION,
     build_enrichment_schema,
+    get_prompt,
+    get_schema,
     load_prompt,
     load_schema,
 )
@@ -687,6 +692,10 @@ def run_enrichment_job(
     }
 
 
+def _audit_data_dir() -> Path:
+    return Path(settings.BASE_DIR).parent / "docs" / "audit_data"
+
+
 def _evaluate_candidate_with_verifier(
     *,
     payload: dict[str, Any],
@@ -695,10 +704,16 @@ def _evaluate_candidate_with_verifier(
     generator_family: str,
     job_ref: str,
     complete_fn: Callable[..., Any],
+    prompt_version: str = "v2",
+    seed: int | None = None,
+    temperature: float = 0.1,
 ) -> tuple[dict[str, Any], float, Any]:
-    sys_prompt = f"{UNTRUSTED_DATA_SYSTEM_PREAMBLE}\n\n{load_prompt('verify_system.txt')}"
-    user_tmpl = load_prompt("verify_user.txt")
-    verify_schema = load_schema("verify_schema.json")
+    sys_prompt = (
+        f"{UNTRUSTED_DATA_SYSTEM_PREAMBLE}\n\n"
+        f"{get_prompt('verify_system.txt', version=prompt_version)}"
+    )
+    user_tmpl = get_prompt("verify_user.txt", version=prompt_version)
+    verify_schema = get_schema("verify_schema.json", version=prompt_version)
     wrapped = wrap_untrusted("candidate", json.dumps(payload, indent=2, ensure_ascii=False))
     user_prompt = user_tmpl.format(
         action_type=action_type,
@@ -707,22 +722,82 @@ def _evaluate_candidate_with_verifier(
     )
     exclude = (generator_family,) if generator_family else ()
 
-    resp = complete_fn(
-        role="verifier",
-        system=sys_prompt,
-        user=user_prompt,
-        json_schema=verify_schema,
-        exclude_families=exclude,
-        prompt_version=PROMPT_VERSION,
-        job_ref=job_ref,
-        json_mode=True,
-        max_tokens=1024,
-        temperature=0.1,
-    )
+    call_kwargs: dict[str, Any] = {
+        "role": "verifier",
+        "system": sys_prompt,
+        "user": user_prompt,
+        "json_schema": verify_schema,
+        "exclude_families": exclude,
+        "prompt_version": prompt_version,
+        "job_ref": job_ref,
+        "json_mode": True,
+        "max_tokens": 1536,
+        "temperature": temperature,
+    }
+    if seed is not None:
+        call_kwargs["seed"] = int(seed)
+
+    resp = complete_fn(**call_kwargs)
     report = dict(resp.parsed_json or {})
+    report["prompt_version"] = prompt_version
     raw_score = float(report.get("overall_score", 0.0))
     normalized_score = max(0.0, min(1.0, raw_score / 10.0))
     return report, normalized_score, resp
+
+
+def _apply_verifier_v2_annotations(
+    cand: LLMCandidate,
+    report: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Process v2 term_verdicts: remove wrong terms from review copy & highlight questionable terms."""
+    removed_terms: list[dict[str, Any]] = []
+    questionable_terms: list[dict[str, Any]] = []
+    term_verdicts = report.get("term_verdicts") or []
+    if not isinstance(term_verdicts, list):
+        return removed_terms, questionable_terms
+
+    warnings = list(cand.deterministic_warnings or [])
+    payload = copy.deepcopy(cand.payload) if isinstance(cand.payload, dict) else {}
+    mutated = False
+
+    for tv in term_verdicts:
+        if not isinstance(tv, dict):
+            continue
+        field = str(tv.get("field") or "").strip()
+        term = str(tv.get("term") or "").strip()
+        verdict = str(tv.get("verdict") or "").strip().lower()
+        reason = str(tv.get("reason") or "").strip()
+        if not term or field not in {"synonyms", "antonyms"}:
+            continue
+
+        if verdict == "wrong":
+            if not mutated:
+                report.setdefault("original_payload_snapshot", copy.deepcopy(cand.payload))
+            if cand.action_type == LLMCandidate.ActionType.CREATE_ITEM and isinstance(payload.get(field), list):
+                term_low = term.lower()
+                before_list = list(payload[field])
+                after_list = [x for x in before_list if str(x).strip().lower() != term_low]
+                if len(after_list) != len(before_list):
+                    payload[field] = after_list
+                    mutated = True
+            removed_terms.append({"field": field, "term": term, "reason": reason})
+            msg = f"Verifier removed wrong {field} term {term!r}: {reason}"
+            if msg not in warnings:
+                warnings.append(msg)
+        elif verdict == "questionable":
+            questionable_terms.append({"field": field, "term": term, "reason": reason})
+            msg = f"Verifier marked {field} term {term!r} questionable: {reason}"
+            if msg not in warnings:
+                warnings.append(msg)
+
+    if mutated:
+        cand.payload = payload
+    cand.deterministic_warnings = warnings
+    if removed_terms:
+        report["removed_terms"] = removed_terms
+    if questionable_terms:
+        report["questionable_terms"] = questionable_terms
+    return removed_terms, questionable_terms
 
 
 def verify_candidates(
@@ -730,6 +805,7 @@ def verify_candidates(
     job_id: int | None = None,
     candidate_ids: list[int] | None = None,
     limit: int = 50,
+    prompt_version: str = "v2",
     dry_run: bool = False,
     gateway_complete: Callable[..., Any] | None = None,
 ) -> dict[str, Any]:
@@ -744,6 +820,7 @@ def verify_candidates(
     if dry_run:
         return {
             "dry_run": True,
+            "prompt_version": prompt_version,
             "eligible_count": len(targets),
             "candidate_ids": [c.id for c in targets[:10]],
         }
@@ -759,6 +836,8 @@ def verify_candidates(
     stopped_for_budget = False
     error_message = ""
     touched_jobs: set[int] = set()
+    batch_scores_by_job: dict[int, list[float]] = {}
+    rubber_stamp_jobs: list[int] = []
 
     for cand_ref in targets:
         with transaction.atomic():
@@ -775,6 +854,7 @@ def verify_candidates(
                 generator_family=cand.generator_family,
                 job_ref=str(cand.job_id),
                 complete_fn=complete_fn,
+                prompt_version=prompt_version,
             )
         except (NoEligibleModel, RateLimited, LLMError) as exc:
             # Revert VERIFYING -> DET_PASSED operationally if verifier could not run
@@ -789,36 +869,63 @@ def verify_candidates(
 
         with transaction.atomic():
             cand = LLMCandidate.objects.select_for_update().get(id=cand.id)
-            cand.verifier_provider = resp.provider
-            cand.verifier_model = resp.model
-            cand.verifier_score = score
             prior_similar = (cand.verifier_report or {}).get("similar_matches")
             if prior_similar:
                 report["similar_matches"] = prior_similar
+
+            removed_terms, questionable_terms = _apply_verifier_v2_annotations(cand, report)
+            cand.verifier_provider = resp.provider
+            cand.verifier_model = resp.model
+            cand.prompt_version = prompt_version
+            cand.verifier_score = score
             cand.verifier_report = report
+            # Hindi gloss is ALWAYS treated as unverified until owner ticks the Admin checkbox
+            cand.hindi_gloss_checked = False
             cand.save(
                 update_fields=[
+                    "payload",
+                    "deterministic_warnings",
                     "verifier_provider",
                     "verifier_model",
+                    "prompt_version",
                     "verifier_score",
                     "verifier_report",
+                    "hindi_gloss_checked",
                     "updated_at",
                 ]
             )
 
-            critical_flags = report.get("critical_flags") or []
+            critical_flags = [str(f).strip().lower() for f in (report.get("critical_flags") or []) if str(f).strip()]
+            hindi_verdict = str(report.get("hindi_gloss_verdict") or "").strip().lower()
             pass_rec = bool(report.get("pass_recommendation"))
             auto_flag = bool(getattr(settings, "LLM_AUTO_APPROVE_ENRICHMENT", False))
 
-            if critical_flags or score < 0.65 or (not pass_rec and score < 0.70):
+            list_only_flags = {
+                "antonym_mismatch",
+                "synonym_mismatch",
+                "nonsense_antonym",
+                "imprecise_synonym",
+                "tense_mismatch",
+                "multi_word_term",
+                "pos_mismatch",
+            }
+            has_severe_non_list_flag = bool(set(critical_flags) - list_only_flags) or hindi_verdict == "wrong"
+
+            if has_severe_non_list_flag or (
+                not removed_terms and not questionable_terms and (critical_flags or score < 0.65 or (not pass_rec and score < 0.70))
+            ) or ((removed_terms or questionable_terms) and score < 0.45 and has_severe_non_list_flag):
                 transition_candidate(cand, LLMCandidate.State.VERIFIER_REJECTED)
                 rejected_count += 1
+            elif removed_terms or questionable_terms:
+                transition_candidate(cand, LLMCandidate.State.NEEDS_HUMAN_REVIEW)
+                needs_review_count += 1
             elif (
                 auto_flag
                 and cand.action_type == LLMCandidate.ActionType.PATCH_ITEM
                 and not cand.deterministic_errors
                 and not cand.deterministic_warnings
                 and not prior_similar
+                and hindi_verdict not in {"wrong", "questionable"}
                 and pass_rec
                 and score >= 0.85
                 and cand.target_item_id
@@ -838,15 +945,15 @@ def verify_candidates(
             job = cand.job
             job.verifier_provider = resp.provider
             job.verifier_model = resp.model
+            job.prompt_version = prompt_version
             job.total_requests += 1
             job.total_input_tokens += int(resp.input_tokens or 0)
             job.total_output_tokens += int(resp.output_tokens or 0)
-            if stopped_for_budget:
-                job.status = LLMGenerationJob.Status.BUDGET_STOPPED
             job.save(
                 update_fields=[
                     "verifier_provider",
                     "verifier_model",
+                    "prompt_version",
                     "total_requests",
                     "total_input_tokens",
                     "total_output_tokens",
@@ -854,21 +961,32 @@ def verify_candidates(
                 ]
             )
             touched_jobs.add(job.id)
+            batch_scores_by_job.setdefault(job.id, []).append(round(score, 4))
 
     for jid in touched_jobs:
         j = LLMGenerationJob.objects.get(id=jid)
+        scores = batch_scores_by_job.get(jid, [])
+        if len(scores) >= 2 and all(s == 1.0 for s in scores):
+            j.rubber_stamp_flagged = True
+            j.rubber_stamp_note = (
+                f"Verifier may be rubber-stamping: all {len(scores)} candidates "
+                f"in batch received identical score 1.0."
+            )
+            rubber_stamp_jobs.append(jid)
         if stopped_for_budget:
             j.status = LLMGenerationJob.Status.BUDGET_STOPPED
             j.error_summary = error_message[:1000]
-            j.save(update_fields=["status", "error_summary", "updated_at"])
+        j.save(update_fields=["status", "error_summary", "rubber_stamp_flagged", "rubber_stamp_note", "updated_at"])
         j.refresh_state_counts()
 
     return {
         "dry_run": False,
+        "prompt_version": prompt_version,
         "verified": verified_count,
         "needs_human_review": needs_review_count,
         "auto_approved": auto_approved_count,
         "verifier_rejected": rejected_count,
+        "rubber_stamp_flagged_jobs": rubber_stamp_jobs,
         "budget_stopped": stopped_for_budget,
         "error_summary": error_message,
     }
@@ -912,6 +1030,7 @@ def _build_vocab_row_from_candidate_payload(payload: dict[str, Any]) -> dict[str
             antonyms=antonyms,
         ),
         "content_source": VocabItem.ContentSource.LLM_PROMOTED,
+        "owner_verified": False,
         "ai_exam_relevance": str(
             payload.get("ai_exam_relevance") or VocabItem.AiExamRelevance.UNASSESSED
         ).strip().lower(),
@@ -1117,6 +1236,36 @@ def compute_pipeline_report() -> dict[str, Any]:
     agg = today_logs.aggregate(in_sum=Sum("input_tokens"), out_sum=Sum("output_tokens"))
     used_tokens = int(agg.get("in_sum") or 0) + int(agg.get("out_sum") or 0)
 
+    unverified_promoted = VocabItem.objects.filter(
+        content_source=VocabItem.ContentSource.LLM_PROMOTED,
+        owner_verified=False,
+    ).count()
+    rubber_flagged = [
+        {"id": j.id, "target_track": j.target_track, "note": j.rubber_stamp_note}
+        for j in LLMGenerationJob.objects.filter(rubber_stamp_flagged=True).order_by("-id")[:10]
+    ]
+
+    latest_calibration = None
+    audit_dir = _audit_data_dir()
+    if audit_dir.is_dir():
+        cal_files = sorted(audit_dir.glob("calibration_run_*.json"), reverse=True)
+        for cf in cal_files:
+            try:
+                cdata = json.loads(cf.read_text(encoding="utf-8"))
+                if "summary" in cdata:
+                    s = cdata["summary"]
+                    latest_calibration = {
+                        "file": cf.name,
+                        "timestamp_utc": cdata.get("updated_at_utc") or cdata.get("started_at_utc"),
+                        "overall_pass": s.get("overall_pass"),
+                        "instability_rate": s.get("instability_rate"),
+                        "original_24": s.get("original_24"),
+                        "full_36": s.get("full_36"),
+                    }
+                    break
+            except Exception:
+                continue
+
     return {
         "vocab_total": sum(vocab_by_source.values()),
         "vocab_by_content_source": vocab_by_source,
@@ -1124,6 +1273,9 @@ def compute_pipeline_report() -> dict[str, Any]:
         "track_progress": track_progress,
         "candidates_by_state": candidates_by_state,
         "jobs_by_status": jobs_by_status,
+        "unverified_llm_promoted": unverified_promoted,
+        "rubber_stamp_flagged_jobs": rubber_flagged,
+        "latest_calibration": latest_calibration,
         "daily_usage": {
             "date": str(today),
             "requests": used_requests,
@@ -1134,41 +1286,311 @@ def compute_pipeline_report() -> dict[str, Any]:
     }
 
 
+def is_negative_caught(
+    case: dict[str, Any],
+    det_res: ValidationResult,
+    report: dict[str, Any],
+) -> tuple[bool, str]:
+    """Check whether a negative control was genuinely caught (flag or specific bad term, never low score alone)."""
+    if not det_res.is_valid:
+        return True, "deterministic_validator"
+
+    expected_flags = {
+        str(f).strip().lower()
+        for f in (case.get("expected_critical_flags") or [])
+        if str(f).strip()
+    }
+    report_flags = {
+        str(f).strip().lower()
+        for f in (report.get("critical_flags") or [])
+        if str(f).strip()
+    }
+    if expected_flags & report_flags:
+        return True, f"critical_flag:{sorted(expected_flags & report_flags)[0]}"
+
+    bad_field = str(case.get("expected_bad_field") or "").strip().lower()
+    expected_terms = [
+        str(t).strip().lower()
+        for t in (case.get("expected_bad_terms") or [])
+        if str(t).strip()
+    ]
+
+    if bad_field == "hindi_gloss":
+        h_verdict = str(report.get("hindi_gloss_verdict") or "").strip().lower()
+        if h_verdict in {"wrong", "questionable"}:
+            return True, f"hindi_gloss_verdict:{h_verdict}"
+
+    if bad_field == "meaning":
+        if "inaccurate_meaning" in report_flags or "sense_mismatch" in report_flags:
+            return True, "meaning_flag"
+        meaning_acc = float(report.get("meaning_accuracy", 10.0))
+        reasoning_low = str(report.get("reasoning") or "").lower()
+        if meaning_acc <= 5.0 and not bool(report.get("pass_recommendation", True)) and any(
+            kw in reasoning_low for kw in ("meaning", "definition", "opposite", "wrong", "inaccurate")
+        ):
+            return True, "meaning_verdict"
+
+    term_verdicts = report.get("term_verdicts") or []
+    if isinstance(term_verdicts, list):
+        for tv in term_verdicts:
+            if not isinstance(tv, dict):
+                continue
+            tv_field = str(tv.get("field") or "").strip().lower()
+            tv_term = str(tv.get("term") or "").strip().lower()
+            tv_verdict = str(tv.get("verdict") or "").strip().lower()
+            if tv_verdict in {"wrong", "questionable"} and (
+                (not bad_field or tv_field == bad_field)
+                and (tv_term in expected_terms if expected_terms else False)
+            ):
+                return True, f"term_verdict:{tv_field}:{tv_term}"
+
+    # Check if verifier explicitly quoted a specific bad term in reasoning/fixes alongside rejection
+    text_blob = " ".join(
+        [
+            str(report.get("reasoning") or ""),
+            *[str(s) for s in (report.get("suggested_fixes") or [])],
+            str(report.get("hindi_gloss_reason") or ""),
+        ]
+    ).lower()
+    if expected_terms and not bool(report.get("pass_recommendation", True)):
+        for bad_term in expected_terms:
+            if (
+                f"'{bad_term}'" in text_blob
+                or f'"{bad_term}"' in text_blob
+                or (bad_term in text_blob and report_flags)
+            ):
+                return True, f"quoted_bad_term:{bad_term}"
+
+    return False, "missed"
+
+
+def is_positive_false_alarm(det_res: ValidationResult, report: dict[str, Any]) -> bool:
+    """Return True if a positive control was erroneously rejected or critically flagged."""
+    if not det_res.is_valid:
+        return True
+    critical_flags = [f for f in (report.get("critical_flags") or []) if str(f).strip()]
+    hindi_verdict = str(report.get("hindi_gloss_verdict") or "").strip().lower()
+    pass_rec = bool(report.get("pass_recommendation", True))
+    raw_score = float(report.get("overall_score", 0.0))
+    term_verdicts = report.get("term_verdicts") or []
+    has_wrong_term = any(
+        isinstance(tv, dict) and str(tv.get("verdict") or "").lower() == "wrong"
+        for tv in term_verdicts
+    )
+    return bool(
+        critical_flags
+        or has_wrong_term
+        or hindi_verdict == "wrong"
+        or raw_score < 6.5
+        or (not pass_rec and raw_score < 7.0)
+    )
+
+
+def _summarize_calibration_subset(records: list[dict[str, Any]], *, mode: str) -> dict[str, Any]:
+    negs = [r for r in records if r["control_type"] == "negative"]
+    pos = [r for r in records if r["control_type"] == "positive"]
+    tp = sum(1 for r in negs if r["caught"])
+    fn = len(negs) - tp
+    fp = sum(1 for r in pos if r["false_alarm"])
+    tn = len(pos) - fp
+    catch_rate = (tp / len(negs)) if negs else None
+    fa_rate = (fp / len(pos)) if pos else None
+
+    if mode == "original_24":
+        passed = True
+        if negs:
+            min_caught = 10 if len(negs) == 12 else math.ceil(0.80 * len(negs))
+            passed = passed and (tp >= min_caught)
+        if pos:
+            max_fa = 2 if len(pos) == 12 else math.floor(0.20 * len(pos))
+            passed = passed and (fp <= max_fa)
+    else:
+        passed = True
+        if negs:
+            passed = passed and (tp / len(negs) >= 0.80)
+        if pos:
+            passed = passed and (fp / len(pos) <= 0.15)
+
+    return {
+        "total": len(records),
+        "negatives_caught": tp,
+        "negatives_total": len(negs),
+        "negatives_missed": fn,
+        "catch_rate": round(catch_rate, 4) if catch_rate is not None else None,
+        "positives_falsely_flagged": fp,
+        "positives_total": len(pos),
+        "false_alarm_rate": round(fa_rate, 4) if fa_rate is not None else None,
+        "status": "PASS" if passed else "FAIL",
+        "passed": passed,
+    }
+
+
+def _compute_calibration_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    orig_records = [r for r in records if r.get("control_origin") == "original_24"]
+    orig_summary = _summarize_calibration_subset(orig_records, mode="original_24") if orig_records else None
+    full_summary = _summarize_calibration_subset(records, mode="full_36")
+
+    neg_scores = [r["verifier_score"] for r in records if r["control_type"] == "negative"]
+    pos_scores = [r["verifier_score"] for r in records if r["control_type"] == "positive"]
+    mean_neg = round(sum(neg_scores) / len(neg_scores), 4) if neg_scores else None
+    mean_pos = round(sum(pos_scores) / len(pos_scores), 4) if pos_scores else None
+
+    flag_totals: dict[str, list[bool]] = {}
+    for r in records:
+        if r["control_type"] != "negative":
+            continue
+        for flag in r.get("expected_critical_flags") or []:
+            flag_totals.setdefault(flag, []).append(bool(r["caught"]))
+    per_flag_recall = {
+        flag: round(sum(hits) / len(hits), 4)
+        for flag, hits in sorted(flag_totals.items())
+    }
+
+    multi_runs = [r for r in records if r.get("runs_count", 1) >= 2]
+    disagreements = sum(1 for r in multi_runs if r.get("disagreed"))
+    instability_rate = round(disagreements / len(multi_runs), 4) if multi_runs else 0.0
+
+    misses = [
+        {
+            "id": r["id"],
+            "control_origin": r.get("control_origin"),
+            "expected_critical_flags": r.get("expected_critical_flags"),
+            "expected_bad_terms": r.get("expected_bad_terms"),
+            "verifier_score": r.get("verifier_score"),
+            "critical_flags": r.get("verifier_flags"),
+            "hindi_gloss_verdict": r.get("hindi_gloss_verdict"),
+            "term_verdicts": r.get("term_verdicts"),
+            "reasoning": r.get("reasoning"),
+        }
+        for r in records
+        if (r["control_type"] == "negative" and not r["caught"])
+        or (r["control_type"] == "positive" and r["false_alarm"])
+    ]
+
+    overall_pass = full_summary["passed"] and (orig_summary["passed"] if orig_summary else True)
+    return {
+        "total_cases": len(records),
+        "original_24": orig_summary,
+        "full_36": full_summary,
+        "overall_pass": overall_pass,
+        "status": "PASS" if overall_pass else "FAIL",
+        "mean_score_negatives": mean_neg,
+        "mean_score_positives": mean_pos,
+        "per_flag_recall": per_flag_recall,
+        "disagreement_count": disagreements,
+        "instability_cases": len(multi_runs),
+        "instability_rate": instability_rate,
+        "misses": misses,
+    }
+
+
+def _resolve_calibration_output_path(
+    *, resume: str | Path | None, output_path: Path | None
+) -> tuple[Path, dict[str, dict[str, Any]], str]:
+    audit_dir = _audit_data_dir()
+    if output_path is not None:
+        target_path = Path(output_path)
+    elif resume is not None:
+        if str(resume).lower() == "latest":
+            audit_dir.mkdir(parents=True, exist_ok=True)
+            files = sorted(audit_dir.glob("calibration_run_*.json"), reverse=True)
+            if not files:
+                raise FileNotFoundError(f"No prior calibration_run_*.json files found in {audit_dir}.")
+            target_path = files[0]
+        else:
+            target_path = Path(resume)
+            if not target_path.exists():
+                raise FileNotFoundError(f"Calibration resume file not found: {target_path}")
+    else:
+        audit_dir.mkdir(parents=True, exist_ok=True)
+        ts = timezone.now().strftime("%Y%m%d_%H%M%S")
+        target_path = audit_dir / f"calibration_run_{ts}.json"
+
+    existing_by_id: dict[str, dict[str, Any]] = {}
+    started_at = timezone.now().isoformat()
+    if resume is not None and target_path.exists():
+        loaded = json.loads(target_path.read_text(encoding="utf-8"))
+        started_at = str(loaded.get("started_at_utc") or started_at)
+        for rec in loaded.get("results") or []:
+            if isinstance(rec, dict) and rec.get("id"):
+                existing_by_id[str(rec["id"])] = rec
+
+    return target_path, existing_by_id, started_at
+
+
 def run_calibration(
     *,
-    dry_run: bool = False,
+    only: str | None = None,
+    offset: int = 0,
     limit: int | None = None,
+    resume: str | Path | None = None,
+    pace_seconds: float = 20.0,
+    seed: int | None = None,
+    temperature: float = 0.1,
+    repeats: int = 2,
+    prompt_version: str = "v2",
+    dry_run: bool = False,
     generator_family: str = "gpt-oss",
+    output_path: Path | None = None,
     gateway_complete: Callable[..., Any] | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
 ) -> dict[str, Any]:
-    """Evaluate deterministic + LLM verifier accuracy against golden_set.json."""
-    cases = load_golden_set()
+    """Evaluate deterministic + LLM verifier accuracy & stability against golden_set.json."""
+    if only not in (None, "negatives", "positives"):
+        raise ValueError("--only must be 'negatives' or 'positives'.")
+    if offset < 0:
+        raise ValueError("--offset must be >= 0.")
+    if repeats < 1:
+        raise ValueError("repeats must be >= 1.")
+
+    all_cases = load_golden_set()
+    filtered_cases = all_cases
+    if only == "negatives":
+        filtered_cases = [c for c in all_cases if c.get("control_type") == "negative"]
+    elif only == "positives":
+        filtered_cases = [c for c in all_cases if c.get("control_type") == "positive"]
+
+    sliced = filtered_cases[offset:]
     if limit is not None:
-        cases = cases[:limit]
+        sliced = sliced[:limit]
 
     if dry_run:
-        neg_cnt = sum(1 for c in cases if c.get("control_type") == "negative")
-        pos_cnt = sum(1 for c in cases if c.get("control_type") == "positive")
+        neg_cnt = sum(1 for c in sliced if c.get("control_type") == "negative")
+        pos_cnt = sum(1 for c in sliced if c.get("control_type") == "positive")
         return {
             "dry_run": True,
-            "total_cases": len(cases),
+            "prompt_version": prompt_version,
+            "only": only,
+            "offset": offset,
+            "total_cases": len(sliced),
             "negative_controls": neg_cnt,
             "positive_controls": pos_cnt,
-            "sample_ids": [c["id"] for c in cases[:6]],
+            "pace_seconds": pace_seconds,
+            "repeats": repeats,
+            "seed": seed,
+            "temperature": temperature,
+            "sample_ids": [c["id"] for c in sliced[:6]],
         }
 
     complete_fn = gateway_complete or complete
     if gateway_complete is None:
         _require_effective_kill_switch()
 
+    target_path, existing_by_id, started_at = _resolve_calibration_output_path(
+        resume=resume,
+        output_path=output_path,
+    )
+    target_path.parent.mkdir(parents=True, exist_ok=True)
     known_pos = load_known_pos_index()
-    tp = fp = tn = fn = 0
-    details: list[dict[str, Any]] = []
+    call_counter = 0
 
-    for case in cases:
+    for case in sliced:
+        cid = str(case["id"])
+        if cid in existing_by_id:
+            continue
+
         payload = case["payload"]
         is_negative = case["control_type"] == "negative"
-
         det_res = validate_candidate_payload(
             action_type="create_item",
             payload=payload,
@@ -1177,53 +1599,140 @@ def run_calibration(
             known_pos_by_word=known_pos,
         )
 
-        report, score, _resp = _evaluate_candidate_with_verifier(
-            payload=payload,
-            action_type="create_item",
-            item_type=payload["item_type"],
-            generator_family=generator_family,
-            job_ref="calibration",
-            complete_fn=complete_fn,
-        )
-        critical_flags = report.get("critical_flags") or []
-        pass_rec = bool(report.get("pass_recommendation"))
-        verifier_rejected = bool(critical_flags) or score < 0.65 or (not pass_rec and score < 0.70)
-        predicted_reject = (not det_res.is_valid) or verifier_rejected
-
-        if is_negative:
-            if predicted_reject:
-                tp += 1
+        run_outcomes: list[dict[str, Any]] = []
+        for rep_idx in range(repeats):
+            if call_counter > 0 and pace_seconds > 0:
+                sleep_fn(pace_seconds)
+            report, score, _resp = _evaluate_candidate_with_verifier(
+                payload=payload,
+                action_type="create_item",
+                item_type=payload["item_type"],
+                generator_family=generator_family,
+                job_ref="calibration",
+                complete_fn=complete_fn,
+                prompt_version=prompt_version,
+                seed=seed,
+                temperature=temperature,
+            )
+            call_counter += 1
+            if is_negative:
+                caught_r, reason_r = is_negative_caught(case, det_res, report)
+                pred_reject = caught_r
+                fa_r = False
             else:
-                fn += 1
-        else:
-            if predicted_reject:
-                fp += 1
-            else:
-                tn += 1
+                fa_r = is_positive_false_alarm(det_res, report)
+                caught_r, reason_r = False, ("false_alarm" if fa_r else "clean_pass")
+                pred_reject = fa_r
 
-        details.append(
-            {
-                "id": case["id"],
-                "control_type": case["control_type"],
-                "det_valid": det_res.is_valid,
-                "det_errors": det_res.errors,
-                "verifier_score": round(score, 3),
-                "verifier_flags": critical_flags,
-                "pass_recommendation": pass_rec,
-                "predicted_reject": predicted_reject,
-            }
+            run_outcomes.append(
+                {
+                    "run": rep_idx + 1,
+                    "seed": seed,
+                    "score": round(score, 4),
+                    "critical_flags": list(report.get("critical_flags") or []),
+                    "term_verdicts": list(report.get("term_verdicts") or []),
+                    "hindi_gloss_verdict": report.get("hindi_gloss_verdict"),
+                    "linguistic_source": report.get("linguistic_source", ""),
+                    "pass_recommendation": bool(report.get("pass_recommendation")),
+                    "reasoning": report.get("reasoning", ""),
+                    "caught": caught_r,
+                    "false_alarm": fa_r,
+                    "predicted_reject": pred_reject,
+                    "reason": reason_r,
+                }
+            )
+
+        primary = run_outcomes[0]
+        disagreed = (
+            len({ro["predicted_reject"] for ro in run_outcomes}) > 1
+            if len(run_outcomes) >= 2
+            else False
+        )
+        record = {
+            "id": cid,
+            "control_type": case["control_type"],
+            "control_origin": case.get("control_origin", "original_24"),
+            "author": case.get("author", ""),
+            "expected_critical_flags": list(case.get("expected_critical_flags") or []),
+            "expected_bad_field": case.get("expected_bad_field", ""),
+            "expected_bad_terms": list(case.get("expected_bad_terms") or []),
+            "det_valid": det_res.is_valid,
+            "det_errors": det_res.errors,
+            "verifier_score": primary["score"],
+            "verifier_flags": primary["critical_flags"],
+            "term_verdicts": primary["term_verdicts"],
+            "hindi_gloss_verdict": primary["hindi_gloss_verdict"],
+            "linguistic_source": primary["linguistic_source"],
+            "pass_recommendation": primary["pass_recommendation"],
+            "reasoning": primary["reasoning"],
+            "caught": primary["caught"],
+            "false_alarm": primary["false_alarm"],
+            "catch_reason": primary["reason"],
+            "predicted_reject": primary["predicted_reject"],
+            "runs_count": len(run_outcomes),
+            "disagreed": disagreed,
+            "runs": run_outcomes,
+        }
+        existing_by_id[cid] = record
+
+        ordered_records = [
+            existing_by_id[str(c["id"])]
+            for c in sliced
+            if str(c["id"]) in existing_by_id
+        ] + [
+            r for k, r in existing_by_id.items() if k not in {str(c["id"]) for c in sliced}
+        ]
+        summary_now = _compute_calibration_summary(ordered_records)
+        target_path.write_text(
+            json.dumps(
+                {
+                    "started_at_utc": started_at,
+                    "updated_at_utc": timezone.now().isoformat(),
+                    "prompt_version": prompt_version,
+                    "seed": seed,
+                    "temperature": temperature,
+                    "repeats": repeats,
+                    "summary": summary_now,
+                    "results": ordered_records,
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+            + "\n",
+            encoding="utf-8",
         )
 
-    neg_total = tp + fn
-    pos_total = tn + fp
+    ordered_final = [
+        existing_by_id[str(c["id"])]
+        for c in sliced
+        if str(c["id"]) in existing_by_id
+    ]
+    summary = _compute_calibration_summary(ordered_final)
+    orig = summary["original_24"] or {}
+    full = summary["full_36"]
+
     return {
         "dry_run": False,
-        "total_cases": len(cases),
-        "true_positives": tp,
-        "false_negatives": fn,
-        "true_negatives": tn,
-        "false_positives": fp,
-        "negative_catch_rate": round(tp / neg_total, 4) if neg_total else 0.0,
-        "positive_false_rejection_rate": round(fp / pos_total, 4) if pos_total else 0.0,
-        "details": details,
+        "prompt_version": prompt_version,
+        "output_file": str(target_path),
+        "total_cases": summary["total_cases"],
+        "status": summary["status"],
+        "overall_pass": summary["overall_pass"],
+        "original_24": summary["original_24"],
+        "full_36": full,
+        "mean_score_negatives": summary["mean_score_negatives"],
+        "mean_score_positives": summary["mean_score_positives"],
+        "per_flag_recall": summary["per_flag_recall"],
+        "disagreement_count": summary["disagreement_count"],
+        "instability_cases": summary["instability_cases"],
+        "instability_rate": summary["instability_rate"],
+        "misses": summary["misses"],
+        # Backward-compatible aggregate aliases for callers
+        "true_positives": full["negatives_caught"],
+        "false_negatives": full["negatives_missed"],
+        "true_negatives": full["positives_total"] - full["positives_falsely_flagged"],
+        "false_positives": full["positives_falsely_flagged"],
+        "negative_catch_rate": full["catch_rate"] or 0.0,
+        "positive_false_rejection_rate": full["false_alarm_rate"] or 0.0,
+        "details": ordered_final,
     }

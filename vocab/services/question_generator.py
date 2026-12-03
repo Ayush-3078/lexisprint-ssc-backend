@@ -10,7 +10,7 @@ from typing import Any, Iterable, Mapping, Sequence
 
 from rest_framework.exceptions import ValidationError
 
-from vocab.models import VocabItem
+from vocab.models import VocabItem, learner_visible_vocab_q
 from vocab.utils import (
     check_term_list_warnings,
     normalize_headword,
@@ -112,7 +112,11 @@ def fetch_bounded_distractor_pool(
     )
 
     for group in type_groups:
-        base_qs = VocabItem.objects.filter(is_active=True, item_type__in=group).exclude(
+        base_qs = VocabItem.objects.filter(
+            learner_visible_vocab_q(),
+            is_active=True,
+            item_type__in=group,
+        ).exclude(
             id__in=target_ids
         )
         band_qs = base_qs.filter(difficulty__gte=min_d, difficulty__lte=max_d)

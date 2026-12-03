@@ -30,7 +30,7 @@ from practice.constants import (
 from practice.models import PracticeProgress, PracticeQuestion
 from study.models import UserItemProgress
 from study.services.streak import IST_TZ, ensure_utc, ist_day_bounds
-from vocab.models import VocabItem, WordList
+from vocab.models import VocabItem, WordList, is_item_visible_to_learners, learner_visible_vocab_q
 from vocab.services.question_generator import (
     build_question_for_item,
     fetch_bounded_distractor_pool,
@@ -55,7 +55,7 @@ TRACK_LABELS = {
 
 
 def is_item_eligible_for_track(item: VocabItem, track: str) -> bool:
-    if not item.is_active:
+    if not is_item_visible_to_learners(item):
         return False
     if track == TRACK_SYNONYMS:
         return item.item_type in {
@@ -230,7 +230,7 @@ def _persist_practice_pairs(
 
 
 def _track_eligible_queryset(track: str):
-    qs = VocabItem.objects.filter(is_active=True)
+    qs = VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True)
     if track == TRACK_SYNONYMS:
         return qs.filter(
             item_type__in=[VocabItem.ItemType.SYNONYM, VocabItem.ItemType.ANTONYM]
@@ -294,7 +294,7 @@ def generate_practice_batch(
     if list_id is not None:
         wl = get_object_or_404(WordList, pk=list_id, user=user)
         list_pairs: list[tuple[VocabItem, str]] = []
-        for it in wl.items.filter(is_active=True).order_by("id")[: max(count * 4, 60)]:
+        for it in wl.items.filter(learner_visible_vocab_q(), is_active=True).order_by("id")[: max(count * 4, 60)]:
             item_track = _default_track_for_item(it)
             if item_track is not None:
                 list_pairs.append((it, item_track))
@@ -352,7 +352,7 @@ def generate_practice_batch(
         bounded_items_by_id: dict[int, VocabItem] = {}
         if priority_id_set:
             for it in VocabItem.objects.filter(
-                is_active=True, id__in=sorted(priority_id_set)[:40]
+                learner_visible_vocab_q(), is_active=True, id__in=sorted(priority_id_set)[:40]
             ).order_by("id"):
                 bounded_items_by_id[it.id] = it
 
@@ -363,14 +363,14 @@ def generate_practice_batch(
             VocabItem.ItemType.OWS,
             VocabItem.ItemType.IDIOM,
         ):
-            qs = VocabItem.objects.filter(is_active=True, item_type=itype)
+            qs = VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True, item_type=itype)
             if exclude_set:
                 qs = qs.exclude(id__in=exclude_set)
             for it in qs.order_by(order_col)[:per_type_limit]:
                 bounded_items_by_id[it.id] = it
 
         if not bounded_items_by_id and exclude_set:
-            for it in VocabItem.objects.filter(is_active=True).order_by(order_col)[:30]:
+            for it in VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True).order_by(order_col)[:30]:
                 bounded_items_by_id[it.id] = it
 
         candidates: list[tuple[VocabItem, str]] = []
@@ -626,7 +626,7 @@ def generate_practice_batch(
 
 def compute_track_summaries(user: User) -> list[dict[str, Any]]:
     """Compute per-track stats (total, seen, mastered, mistakes, accuracy, can_start) cleanly."""
-    active_items = list(VocabItem.objects.filter(is_active=True).order_by("id"))
+    active_items = list(VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True).order_by("id"))
 
     eligible_ids_by_track: dict[str, set[int]] = {t: set() for t in VALID_TRACKS}
     for item in active_items:
@@ -755,12 +755,13 @@ def build_practice_home(user: User, *, now: datetime | None = None) -> dict[str,
     ]
 
     # Deterministic Word of the Day per IST date
-    active_count = VocabItem.objects.filter(is_active=True).count()
+    visible_active_qs = VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True)
+    active_count = visible_active_qs.count()
     wotd_data = None
     if active_count > 0:
         digest = hashlib.sha256(today_iso.encode("utf-8")).hexdigest()
         idx = int(digest, 16) % active_count
-        wotd = VocabItem.objects.filter(is_active=True).order_by("id")[idx]
+        wotd = visible_active_qs.order_by("id")[idx]
         example_one = (
             wotd.example_sentences[0]
             if wotd.example_sentences

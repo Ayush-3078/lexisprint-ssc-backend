@@ -5,8 +5,22 @@
 <h2>{{ decision_label }} candidate #{{ candidate.id }}: {{ candidate.headword }}</h2>
 <p><strong>Item type:</strong> {{ candidate.item_type }} | <strong>Action:</strong> {{ candidate.action_type }} | <strong>Current state:</strong> {{ candidate.state }}</p>
 
+{% if show_hindi_check %}
+<div style="background:#fef3c7;border:1px solid #f59e0b;padding:10px;border-radius:4px;margin-bottom:12px;">
+  <strong>Hindi gloss: owner must check</strong> &mdash; <code>{{ candidate.payload.hindi_gloss|default:"(empty)" }}</code>
+</div>
+{% endif %}
+
 <form method="post">
   {% csrf_token %}
+  {% if show_hindi_check %}
+  <div class="form-row" style="margin-bottom:10px;">
+    <label>
+      <input type="checkbox" name="hindi_gloss_checked" value="1" required>
+      <strong>I have checked the Hindi gloss</strong>
+    </label>
+  </div>
+  {% endif %}
   <div class="form-row">
     <label for="id_review_notes"><strong>Review notes{% if require_notes %} (required){% endif %}:</strong></label><br>
     <textarea id="id_review_notes" name="review_notes" rows="3" cols="70"{% if require_notes %} required{% endif %}></textarea>

@@ -14,7 +14,7 @@ from quizzes.services.generator import QUIZ_SUPPORTED_TYPES, generate_questions
 from study.models import UserItemProgress
 from study.services.streak import record_study_activity
 from study.services.weakness import get_weak_item_ids
-from vocab.models import VocabItem
+from vocab.models import VocabItem, learner_visible_vocab_q
 from vocab.services.question_generator import fetch_bounded_distractor_pool
 
 SUBMISSION_GRACE_SECONDS = 5
@@ -29,7 +29,7 @@ def _select_target_items(
     limit: int = 80,
     seed: int | None = None,
 ) -> list[VocabItem]:
-    base_qs = VocabItem.objects.filter(is_active=True)
+    base_qs = VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True)
     order_col = "id" if seed is not None else "?"
 
     if mode == QuizSession.Mode.MIXED:

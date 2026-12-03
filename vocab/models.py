@@ -81,6 +81,7 @@ class VocabItem(models.Model):
         default=AiExamRelevance.UNASSESSED,
     )
     ai_relevance_note = models.CharField(max_length=240, blank=True, default="")
+    owner_verified = models.BooleanField(default=True, db_index=True)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -151,6 +152,31 @@ class VocabItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.headword} ({self.item_type})"
+
+
+def learner_visible_vocab_q(prefix: str = "") -> Q:
+    """Return Q excluding unverified llm_promoted items when LLM_HIDE_UNVERIFIED_FROM_LEARNERS=True."""
+    if not getattr(settings, "LLM_HIDE_UNVERIFIED_FROM_LEARNERS", False):
+        return Q()
+    return ~Q(
+        **{
+            f"{prefix}content_source": VocabItem.ContentSource.LLM_PROMOTED,
+            f"{prefix}owner_verified": False,
+        }
+    )
+
+
+def is_item_visible_to_learners(item: VocabItem) -> bool:
+    """Return True if item may be served in learner study, quiz, and practice pools."""
+    if not item.is_active:
+        return False
+    if getattr(settings, "LLM_HIDE_UNVERIFIED_FROM_LEARNERS", False):
+        if (
+            item.content_source == VocabItem.ContentSource.LLM_PROMOTED
+            and not item.owner_verified
+        ):
+            return False
+    return True
 
 
 class ItemPyqTag(models.Model):
