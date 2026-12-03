@@ -10,6 +10,7 @@ __pycache__/
 *.pyo
 *.pyd
 .pytest_cache/
+staticfiles/
 .coverage
 htmlcov/
 

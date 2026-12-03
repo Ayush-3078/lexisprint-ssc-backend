@@ -7,6 +7,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
@@ -49,6 +50,7 @@ class User(AbstractUser):
 
     username = None
     email = models.EmailField(unique=True, max_length=254)
+    email_verified = models.BooleanField(default=False)
     name = models.CharField(max_length=150, blank=True, default="")
     display_name = models.CharField(max_length=150, blank=True, default="")
 
@@ -144,3 +146,118 @@ class UserPreference(models.Model):
 
     def __str__(self) -> str:
         return f"Preferences({self.user.email})"
+
+
+DEFAULT_FOCUS_TRACKS = ["synonyms", "antonyms", "ows", "idioms"]
+
+
+class LearnerProfile(models.Model):
+    """Separate learner profile capturing goals, proficiency, and focus track weighting."""
+
+    class LearningReason(models.TextChoices):
+        SSC_CGL = "ssc_cgl", "SSC CGL & Competitive Exams"
+        DAILY_FLUENCY = "daily_fluency", "Everyday Fluency & Speaking"
+        ACADEMIC_READING = "academic_reading", "Reading & Academic Writing"
+        CAREER_INTERVIEWS = "career_interviews", "Career & Job Interviews"
+        GENERAL = "general", "Personal Vocabulary Growth"
+
+    class CurrentLevel(models.TextChoices):
+        BEGINNER = "beginner", "Beginner (Foundation)"
+        INTERMEDIATE = "intermediate", "Intermediate (Expanding)"
+        ADVANCED = "advanced", "Advanced (Sharpening Nuance)"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="learner_profile",
+    )
+    learning_reason = models.CharField(
+        max_length=32,
+        choices=LearningReason.choices,
+        default=LearningReason.SSC_CGL,
+    )
+    current_level = models.CharField(
+        max_length=20,
+        choices=CurrentLevel.choices,
+        default=CurrentLevel.BEGINNER,
+    )
+    focus_tracks = models.JSONField(default=list, blank=True)
+    known_topics_note = models.CharField(max_length=400, blank=True, default="")
+    learning_goals_note = models.CharField(max_length=400, blank=True, default="")
+    weekly_study_days = models.PositiveSmallIntegerField(
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(7)],
+    )
+    daily_minutes_goal = models.PositiveSmallIntegerField(
+        default=15,
+        validators=[MinValueValidator(5), MaxValueValidator(120)],
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def get_focus_tracks(self) -> list[str]:
+        valid = {"synonyms", "antonyms", "ows", "idioms"}
+        cleaned = [t for t in (self.focus_tracks or []) if t in valid]
+        return cleaned if cleaned else list(DEFAULT_FOCUS_TRACKS)
+
+    def __str__(self) -> str:
+        return f"LearnerProfile({self.user.email})"
+
+
+class EmailVerificationOTP(models.Model):
+    """Hashed 6-digit OTP verification record for real-app email verification."""
+
+    email = models.EmailField(max_length=254, db_index=True)
+    purpose = models.CharField(max_length=24, default="register")
+    pending_first_name = models.CharField(max_length=75, blank=True, default="")
+    pending_last_name = models.CharField(max_length=75, blank=True, default="")
+    pending_name = models.CharField(max_length=150, blank=True, default="")
+    code_hash = models.CharField(max_length=128)
+    verification_token = models.CharField(max_length=96, blank=True, default="", db_index=True)
+    expires_at = models.DateTimeField()
+    verified_at = models.DateTimeField(null=True, blank=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["email", "purpose", "-created_at"], name="idx_otp_email_purpose_recent"),
+        ]
+
+    def __str__(self) -> str:
+        return f"EmailVerificationOTP({self.email}, verified={bool(self.verified_at)})"
+
+
+class TrustedDevice(models.Model):
+    """Cryptographically backed persistent sign-in and saved-member device token."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="trusted_devices",
+    )
+    selector = models.CharField(max_length=32, unique=True)
+    token_hash = models.CharField(max_length=128)
+    device_label = models.CharField(max_length=120, blank=True, default="")
+    auto_sign_in = models.BooleanField(default=True)
+    quick_sign_in = models.BooleanField(default=True)
+    last_used_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField()
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["user", "-last_used_at"], name="idx_trusted_device_user_recent"),
+        ]
+
+    def is_valid(self) -> bool:
+        return (
+            self.revoked_at is None
+            and self.expires_at > timezone.now()
+            and self.user.is_active
+        )
+
+    def __str__(self) -> str:
+        return f"TrustedDevice({self.user.email}, auto={self.auto_sign_in}, quick={self.quick_sign_in})"

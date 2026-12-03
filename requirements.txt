@@ -6,3 +6,5 @@ fsrs==6.3.4
 django-cors-headers==4.9.0
 pytest==9.2.0
 pytest-django==4.14.0
+waitress==3.0.2
+whitenoise==6.12.0

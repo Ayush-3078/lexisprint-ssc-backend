@@ -2,7 +2,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
-from accounts.models import User, UserPreference
+from accounts.models import EmailVerificationOTP, LearnerProfile, TrustedDevice, User, UserPreference
 
 
 class EmailUserCreationForm(UserCreationForm):
@@ -67,3 +67,42 @@ class UserPreferenceAdmin(admin.ModelAdmin):
     list_filter = ("target_exam", "onboarding_completed", "dark_mode")
     search_fields = ("user__email",)
     readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(LearnerProfile)
+class LearnerProfileAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "learning_reason",
+        "current_level",
+        "weekly_study_days",
+        "daily_minutes_goal",
+        "updated_at",
+    )
+    list_filter = ("learning_reason", "current_level")
+    search_fields = ("user__email",)
+    readonly_fields = ("created_at", "updated_at")
+
+
+@admin.register(EmailVerificationOTP)
+class EmailVerificationOTPAdmin(admin.ModelAdmin):
+    list_display = ("email", "purpose", "verified_at", "consumed_at", "expires_at", "attempts")
+    list_filter = ("purpose",)
+    search_fields = ("email",)
+    readonly_fields = ("created_at",)
+
+
+@admin.register(TrustedDevice)
+class TrustedDeviceAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "device_label",
+        "auto_sign_in",
+        "quick_sign_in",
+        "last_used_at",
+        "expires_at",
+        "revoked_at",
+    )
+    list_filter = ("auto_sign_in", "quick_sign_in")
+    search_fields = ("user__email", "device_label", "selector")
+    readonly_fields = ("selector", "token_hash", "created_at", "last_used_at")
