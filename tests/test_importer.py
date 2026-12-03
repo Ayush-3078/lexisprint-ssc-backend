@@ -174,7 +174,14 @@ class TestImportVocabCommand:
                 "item_type": "idiom",
                 "headword": "Break the ice",
                 "meaning": "Ease tension at the start of a meeting.",
-                "example_sentences": ["Her warm smile broke the ice at once."],
+                "example_sentences": ["Her warm smile eased tension among strangers at once."],
+                "difficulty": 1,
+            },
+            {
+                "item_type": "idiom",
+                "headword": "Go the extra mile",
+                "meaning": "Make more effort than is expected.",
+                "example_sentences": ["She always went the extra mile for students."],
                 "difficulty": 1,
             },
             {
@@ -220,9 +227,10 @@ class TestImportVocabCommand:
         out = StringIO()
         err = StringIO()
         call_command("import_vocab", str(path), stdout=out, stderr=err)
-        # Emit (inflected), Break the ice (idiom warn only), Bibliophile (ows) succeed -> 3 created, 3 rejected
-        assert "[IMPORT] created=3 updated=0 unchanged=0 rejected=3" in out.getvalue()
+        # Emit (inflected), Break the ice (idiom warn only), Go the extra mile (irregular inflection), Bibliophile (ows) -> 4 created, 3 rejected
+        assert "[IMPORT] created=4 updated=0 unchanged=0 rejected=3" in out.getvalue()
         assert "WARN" in err.getvalue()
+        assert "Go the extra mile" not in err.getvalue()
         emit_obj = VocabItem.objects.get(slug="emit-synonym")
         assert emit_obj.example_sentence == "Factories stopped emitting dark smoke."
         assert len(emit_obj.example_sentences) == 2

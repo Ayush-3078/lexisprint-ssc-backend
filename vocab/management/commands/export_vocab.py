@@ -50,6 +50,9 @@ class Command(BaseCommand):
                     "emoji": item.emoji,
                     "difficulty": item.difficulty,
                     "frequency_score": item.frequency_score,
+                    "content_source": item.content_source,
+                    "ai_exam_relevance": item.ai_exam_relevance,
+                    "ai_relevance_note": item.ai_relevance_note,
                     "pyq_tags": [
                         {
                             "exam": t.exam,

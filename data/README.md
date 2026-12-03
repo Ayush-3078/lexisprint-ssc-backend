@@ -21,6 +21,9 @@ Use `python manage.py import_vocab <path> [--dry-run] [--format json|csv] [--str
 | `part_of_speech` | No | `string` | `string` | e.g. `adjective`, `noun`, `verb` |
 | `frequency_score` | No | `int` | `int` | Non-negative exam frequency score (default `50`) |
 | `difficulty` | Yes | `int` | `int` | Integer from `1` (easy) to `5` (hard) |
+| `content_source` | No | `string` | `string` | `curated` (default), `llm_promoted`, or `user_custom` |
+| `ai_exam_relevance` | No | `string` | `string` | `unassessed` (default), `high`, `medium`, or `low` |
+| `ai_relevance_note` | No | `string` | `string` | Short AI estimate rationale (`<= 240` chars, never cites exam years/shifts/PYQs) |
 | `pyq_tags` | No | `object[]` | JSON array string | Each tag: `{"exam": "SSC CGL", "year": 2023, "tier": "Tier-2", "shift": "..."}` |
 
 ## Practice Mastery, Mistake Bank, XP & Level Rules

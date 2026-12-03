@@ -1,0 +1,5 @@
+Evaluate this vocabulary candidate (action_type={action_type}, target_item_type={item_type}).
+
+{wrapped_candidate}
+
+Compare carefully for linguistic accuracy, sense consistency, POS matching, and SSC CGL quality. Return your JSON verdict matching the schema.

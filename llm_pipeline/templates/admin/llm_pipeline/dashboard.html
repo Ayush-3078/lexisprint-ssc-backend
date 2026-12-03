@@ -1,0 +1,67 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="module">
+  <h2>Daily LLM Budget Usage ({{ report.daily_usage.date }})</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Metric</th>
+        <th>Used Today</th>
+        <th>Cap</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Requests</td>
+        <td>{{ report.daily_usage.requests }}</td>
+        <td>{{ report.daily_usage.request_cap }}</td>
+      </tr>
+      <tr>
+        <td>Tokens</td>
+        <td>{{ report.daily_usage.tokens }}</td>
+        <td>{{ report.daily_usage.token_cap }}</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="module">
+  <h2>VocabItem Coverage vs topic_plan.json</h2>
+  <p><strong>Total VocabItem rows:</strong> {{ report.vocab_total }} &nbsp;|&nbsp; <strong>By content_source:</strong> {{ report.vocab_by_content_source }}</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Track</th>
+        <th>Enabled</th>
+        <th>Item Type</th>
+        <th>Difficulties</th>
+        <th>Promoted</th>
+        <th>Target</th>
+        <th>Staged Open</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for track, info in report.track_progress.items %}
+      <tr>
+        <td><strong>{{ track }}</strong></td>
+        <td>{{ info.enabled|yesno:"Yes,Disabled" }}</td>
+        <td>{{ info.item_type|default:"—" }}</td>
+        <td>{{ info.difficulties|join:", "|default:"—" }}</td>
+        <td>{{ info.promoted }}</td>
+        <td>{{ info.target_new_items }}</td>
+        <td>{{ info.staged_open }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="module">
+  <h2>Staging Queue &amp; Jobs</h2>
+  <p><strong>Candidates by state:</strong> {{ report.candidates_by_state }}</p>
+  <p><strong>Jobs by status:</strong> {{ report.jobs_by_status }}</p>
+  <p><a class="button" href="{% url 'admin:llm_pipeline_llmcandidate_changelist' %}">Back to LLM Candidates</a></p>
+</div>
+{% endblock %}

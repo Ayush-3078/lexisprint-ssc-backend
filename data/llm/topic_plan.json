@@ -1,0 +1,79 @@
+{
+  "version": "v1",
+  "description": "Trusted owner-maintained SSC CGL vocabulary generation targets for LexiSprint SSC.",
+  "tracks": {
+    "ows": {
+      "enabled": true,
+      "item_type": "ows",
+      "target_new_items": 150,
+      "difficulties": [2, 3, 4, 5],
+      "subtopics": [
+        "Forms of government and political systems",
+        "Phobias, manias, and psychological traits",
+        "Scientific fields, instruments, and studies",
+        "Acts of killing, crime, and legal procedures",
+        "Speech styles, rhetoric, and written works",
+        "Personality types, habits, and human conduct",
+        "Places, repositories, and time periods",
+        "Medicine, remedies, and bodily conditions",
+        "Religious beliefs, customs, and philosophy"
+      ]
+    },
+    "idiom": {
+      "enabled": true,
+      "item_type": "idiom",
+      "target_new_items": 150,
+      "difficulties": [2, 3, 4, 5],
+      "subtopics": [
+        "Action, effort, and perseverance idioms",
+        "Conflict, strategy, and competition idioms",
+        "Speech, honesty, and persuasion phrases",
+        "Money, risk, and opportunity idioms",
+        "Emotion, patience, and composure expressions",
+        "Animal, colour, and body-part idioms",
+        "Failure, caution, and crisis idioms",
+        "Success, mastery, and turning-point phrases"
+      ]
+    },
+    "synonym_hard": {
+      "enabled": true,
+      "item_type": "synonym",
+      "target_new_items": 75,
+      "difficulties": [4, 5],
+      "subtopics": [
+        "Formal and literary verbs of action and restraint",
+        "Analytical and cognitive adjectives",
+        "Moral, ethical, and temperament descriptors",
+        "Legal, administrative, and formal-register nouns",
+        "Praise, censure, and persuasion vocabulary"
+      ]
+    },
+    "antonym_hard": {
+      "enabled": true,
+      "item_type": "antonym",
+      "target_new_items": 75,
+      "difficulties": [4, 5],
+      "subtopics": [
+        "Precision verbs with clear polar opposites",
+        "Temperament, clarity, and intensity adjectives",
+        "Growth, decay, order, and chaos concepts",
+        "Abundance, scarcity, honesty, and deceit contrasts",
+        "Resolve, hesitation, and diplomatic stances"
+      ]
+    },
+    "confused": {
+      "enabled": false,
+      "item_type": null,
+      "target_new_items": 0,
+      "difficulties": [],
+      "note": "Disabled track: commonly confused pairs are not yet a VocabItem.ItemType."
+    },
+    "spelling": {
+      "enabled": false,
+      "item_type": null,
+      "target_new_items": 0,
+      "difficulties": [],
+      "note": "Disabled track: spelling drills are not yet a VocabItem.ItemType."
+    }
+  }
+}

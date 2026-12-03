@@ -1,0 +1,10 @@
+Fill ONLY these missing fields for the curated item below: {missing_fields}
+
+<CURATED_VOCAB_ITEM>
+headword: {headword}
+item_type: {item_type}
+part_of_speech: {part_of_speech}
+meaning: {meaning}
+synonyms: {synonyms}
+antonyms: {antonyms}
+</CURATED_VOCAB_ITEM>

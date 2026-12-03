@@ -15,6 +15,99 @@ from vocab.utils import build_search_text, check_term_list_warnings
 
 MIN_MEANING_LENGTH = 5
 VALID_ITEM_TYPES = set(VocabItem.ItemType.values)
+VALID_CONTENT_SOURCES = set(VocabItem.ContentSource.values)
+VALID_AI_RELEVANCE = set(VocabItem.AiExamRelevance.values)
+
+_IRREGULAR_VERB_FORMS: dict[str, tuple[str, ...]] = {
+    "be": ("am", "is", "are", "was", "were", "been", "being"),
+    "beat": ("beats", "beaten", "beating"),
+    "begin": ("begins", "began", "begun", "beginning"),
+    "bend": ("bends", "bent", "bending"),
+    "bite": ("bites", "bit", "bitten", "biting"),
+    "blow": ("blows", "blew", "blown", "blowing"),
+    "break": ("breaks", "broke", "broken", "breaking"),
+    "bring": ("brings", "brought", "bringing"),
+    "build": ("builds", "built", "building"),
+    "burn": ("burns", "burnt", "burned", "burning"),
+    "buy": ("buys", "bought", "buying"),
+    "catch": ("catches", "caught", "catching"),
+    "choose": ("chooses", "chose", "chosen", "choosing"),
+    "come": ("comes", "came", "coming"),
+    "cut": ("cuts", "cutting"),
+    "dig": ("digs", "dug", "digging"),
+    "do": ("does", "did", "done", "doing"),
+    "draw": ("draws", "drew", "drawn", "drawing"),
+    "drink": ("drinks", "drank", "drunk", "drinking"),
+    "drive": ("drives", "drove", "driven", "driving"),
+    "eat": ("eats", "ate", "eaten", "eating"),
+    "fall": ("falls", "fell", "fallen", "falling"),
+    "feel": ("feels", "felt", "feeling"),
+    "fight": ("fights", "fought", "fighting"),
+    "find": ("finds", "found", "finding"),
+    "fly": ("flies", "flew", "flown", "flying"),
+    "forget": ("forgets", "forgot", "forgotten", "forgetting"),
+    "get": ("gets", "got", "gotten", "getting"),
+    "give": ("gives", "gave", "given", "giving"),
+    "go": ("goes", "went", "gone", "going"),
+    "grow": ("grows", "grew", "grown", "growing"),
+    "have": ("has", "had", "having"),
+    "hear": ("hears", "heard", "hearing"),
+    "hide": ("hides", "hid", "hidden", "hiding"),
+    "hit": ("hits", "hitting"),
+    "hold": ("holds", "held", "holding"),
+    "keep": ("keeps", "kept", "keeping"),
+    "know": ("knows", "knew", "known", "knowing"),
+    "lead": ("leads", "led", "leading"),
+    "leave": ("leaves", "left", "leaving"),
+    "lose": ("loses", "lost", "losing"),
+    "make": ("makes", "made", "making"),
+    "meet": ("meets", "met", "meeting"),
+    "pay": ("pays", "paid", "paying"),
+    "put": ("puts", "putting"),
+    "read": ("reads", "reading"),
+    "rise": ("rises", "rose", "risen", "rising"),
+    "run": ("runs", "ran", "running"),
+    "say": ("says", "said", "saying"),
+    "see": ("sees", "saw", "seen", "seeing"),
+    "sell": ("sells", "sold", "selling"),
+    "send": ("sends", "sent", "sending"),
+    "set": ("sets", "setting"),
+    "shake": ("shakes", "shook", "shaken", "shaking"),
+    "show": ("shows", "showed", "shown", "showing"),
+    "sit": ("sits", "sat", "sitting"),
+    "sleep": ("sleeps", "slept", "sleeping"),
+    "speak": ("speaks", "spoke", "spoken", "speaking"),
+    "spend": ("spends", "spent", "spending"),
+    "stand": ("stands", "stood", "standing"),
+    "stick": ("sticks", "stuck", "sticking"),
+    "strike": ("strikes", "struck", "striking"),
+    "swim": ("swims", "swam", "swum", "swimming"),
+    "take": ("takes", "took", "taken", "taking"),
+    "teach": ("teaches", "taught", "teaching"),
+    "tear": ("tears", "tore", "torn", "tearing"),
+    "tell": ("tells", "told", "telling"),
+    "think": ("thinks", "thought", "thinking"),
+    "throw": ("throws", "threw", "thrown", "throwing"),
+    "understand": ("understands", "understood", "understanding"),
+    "wake": ("wakes", "woke", "woken", "waking"),
+    "wear": ("wears", "wore", "worn", "wearing"),
+    "win": ("wins", "won", "winning"),
+    "write": ("writes", "wrote", "written", "writing"),
+}
+
+
+def _token_patterns(token: str) -> list[str]:
+    patterns = [rf"\b{re.escape(token)}(?:s|es|ed|d|ing|er|est|ly|ness)?\b"]
+    if token.endswith("e") and len(token) > 2:
+        patterns.append(rf"\b{re.escape(token[:-1])}(?:ing|ed|es|er|est)\b")
+    if token.endswith("y") and len(token) > 2:
+        patterns.append(rf"\b{re.escape(token[:-1])}(?:ies|ied|ier|iest|ily)\b")
+    if len(token) >= 3 and token[-1] not in "aeiouwxy":
+        patterns.append(rf"\b{re.escape(token)}{re.escape(token[-1])}(?:ed|ing|er|est)\b")
+    irregulars = _IRREGULAR_VERB_FORMS.get(token)
+    if irregulars:
+        patterns.extend(rf"\b{re.escape(form)}\b" for form in irregulars)
+    return patterns
 
 
 @dataclass
@@ -49,7 +142,7 @@ def _clean_text(value: Any) -> str:
 
 
 def sentence_contains_headword(sentence: str, headword: str) -> bool:
-    """Check whether `sentence` contains `headword` (case-insensitive, simple inflections)."""
+    """Check whether `sentence` contains `headword` (case-insensitive, regular & irregular inflections)."""
     s_low = sentence.strip().lower()
     hw = headword.strip().lower()
     if not s_low or not hw:
@@ -59,17 +152,12 @@ def sentence_contains_headword(sentence: str, headword: str) -> bool:
         if hw in s_low:
             return True
         tokens = re.findall(r"[a-z0-9]+", hw)
-        return bool(tokens) and all(re.search(rf"\b{re.escape(t)}(?:s|es|ed|ing)?\b", s_low) for t in tokens)
+        return bool(tokens) and all(
+            any(re.search(p, s_low) for p in _token_patterns(t))
+            for t in tokens
+        )
 
-    patterns = [rf"\b{re.escape(hw)}(?:s|es|ed|d|ing|er|est|ly|ness)?\b"]
-    if hw.endswith("e") and len(hw) > 2:
-        patterns.append(rf"\b{re.escape(hw[:-1])}(?:ing|ed|es|er|est)\b")
-    if hw.endswith("y") and len(hw) > 2:
-        patterns.append(rf"\b{re.escape(hw[:-1])}(?:ies|ied|ier|iest|ily)\b")
-    if len(hw) >= 3 and hw[-1] not in "aeiouwxy":
-        patterns.append(rf"\b{re.escape(hw)}{re.escape(hw[-1])}(?:ed|ing|er|est)\b")
-
-    return any(re.search(p, s_low) for p in patterns)
+    return any(re.search(p, s_low) for p in _token_patterns(hw))
 
 
 def _parse_sentences_list(raw: Any, *, is_csv: bool) -> list[str]:
@@ -283,6 +371,20 @@ def _validate_record(
         antonyms=antonyms,
     )
 
+    content_source = _clean_text(raw.get("content_source")).lower() or VocabItem.ContentSource.CURATED
+    if content_source not in VALID_CONTENT_SOURCES:
+        raise ValueError(
+            f"Invalid content_source '{content_source}'. Allowed: {sorted(VALID_CONTENT_SOURCES)}."
+        )
+
+    ai_exam_relevance = _clean_text(raw.get("ai_exam_relevance")).lower() or VocabItem.AiExamRelevance.UNASSESSED
+    if ai_exam_relevance not in VALID_AI_RELEVANCE:
+        raise ValueError(
+            f"Invalid ai_exam_relevance '{ai_exam_relevance}'. Allowed: {sorted(VALID_AI_RELEVANCE)}."
+        )
+
+    ai_relevance_note = _clean_text(raw.get("ai_relevance_note"))[:240]
+
     return (
         {
             "slug": slug,
@@ -303,6 +405,9 @@ def _validate_record(
             "difficulty": difficulty,
             "frequency_score": frequency_score,
             "search_text": search_text,
+            "content_source": content_source,
+            "ai_exam_relevance": ai_exam_relevance,
+            "ai_relevance_note": ai_relevance_note,
             "pyq_tags": pyq_tags,
         },
         warnings,
@@ -366,6 +471,48 @@ def _sync_pyq_tags(item: VocabItem, incoming_tags: list[dict[str, Any]]) -> bool
     return changed
 
 
+def upsert_validated_row(
+    row: dict[str, Any],
+    *,
+    sync_pyq_tags: bool = True,
+) -> tuple[VocabItem, str]:
+    """Upsert one already-validated VocabItem payload dict; returns (item, status)."""
+    row_data = dict(row)
+    tags = row_data.pop("pyq_tags", [])
+    slug = row_data["slug"]
+
+    existing = VocabItem.objects.prefetch_related("pyq_tags").filter(slug=slug).first()
+    if existing is None:
+        item = VocabItem.objects.create(**row_data)
+        if sync_pyq_tags:
+            for tag_data in tags:
+                ItemPyqTag.objects.create(item=item, **tag_data)
+        return item, "created"
+
+    fields_changed = False
+    for field_name, new_val in row_data.items():
+        if getattr(existing, field_name) != new_val:
+            setattr(existing, field_name, new_val)
+            fields_changed = True
+    if fields_changed:
+        existing.save()
+    tags_changed = _sync_pyq_tags(existing, tags) if sync_pyq_tags else False
+    if fields_changed or tags_changed:
+        return existing, "updated"
+    return existing, "unchanged"
+
+
+def validate_and_upsert_vocab_record(
+    raw: dict[str, Any],
+    *,
+    sync_pyq_tags: bool = True,
+) -> tuple[VocabItem, list[str], str]:
+    """Validate a raw record through importer rules and upsert VocabItem."""
+    cleaned, row_warnings = _validate_record(raw, is_csv=False)
+    item, outcome = upsert_validated_row(cleaned, sync_pyq_tags=sync_pyq_tags)
+    return item, row_warnings, outcome
+
+
 def import_vocab_file(
     path: Path,
     *,
@@ -400,28 +547,13 @@ def import_vocab_file(
 
     with transaction.atomic():
         for _row_num, row in validated_rows:
-            tags = row.pop("pyq_tags")
-            slug = row["slug"]
-
-            existing = VocabItem.objects.prefetch_related("pyq_tags").filter(slug=slug).first()
-            if existing is None:
-                item = VocabItem.objects.create(**row)
-                for tag_data in tags:
-                    ItemPyqTag.objects.create(item=item, **tag_data)
+            _item, outcome = upsert_validated_row(row, sync_pyq_tags=True)
+            if outcome == "created":
                 report.created += 1
+            elif outcome == "updated":
+                report.updated += 1
             else:
-                fields_changed = False
-                for field_name, new_val in row.items():
-                    if getattr(existing, field_name) != new_val:
-                        setattr(existing, field_name, new_val)
-                        fields_changed = True
-                if fields_changed:
-                    existing.save()
-                tags_changed = _sync_pyq_tags(existing, tags)
-                if fields_changed or tags_changed:
-                    report.updated += 1
-                else:
-                    report.unchanged += 1
+                report.unchanged += 1
 
         if dry_run:
             transaction.set_rollback(True)

@@ -77,6 +77,9 @@ def _serialize_vocab_item(item: VocabItem) -> dict:
         "usage_note": item.usage_note,
         "emoji": item.emoji,
         "difficulty": item.difficulty,
+        "content_source": item.content_source,
+        "ai_exam_relevance": item.ai_exam_relevance,
+        "ai_relevance_note": item.ai_relevance_note,
         "pyq_tags": PyqTagSerializer(item.pyq_tags.all(), many=True).data,
         "user_progress": _serialize_user_progress(progress),
     }
@@ -280,6 +283,7 @@ class VocabItemListView(APIView):
             usage_note=data["usage_note"],
             emoji=data["emoji"],
             difficulty=data["difficulty"],
+            content_source=VocabItem.ContentSource.USER_CUSTOM,
             is_active=True,
         )
         try:

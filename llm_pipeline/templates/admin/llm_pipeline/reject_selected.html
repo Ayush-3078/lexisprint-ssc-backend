@@ -1,0 +1,30 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<form method="post">
+  {% csrf_token %}
+  {% for obj in queryset %}
+    <input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+  {% endfor %}
+  <input type="hidden" name="action" value="reject_selected">
+  <input type="hidden" name="apply" value="1">
+
+  <p>Provide a review note explaining why the selected {{ queryset|length }} candidate(s) are rejected:</p>
+  <ul>
+    {% for obj in queryset %}
+      <li>#{{ obj.id }} — <strong>{{ obj.headword }}</strong> ({{ obj.item_type }}, current state: {{ obj.state }})</li>
+    {% endfor %}
+  </ul>
+
+  <div class="form-row">
+    <label for="id_review_notes"><strong>Review notes:</strong></label><br>
+    <textarea id="id_review_notes" name="review_notes" rows="4" cols="80" required></textarea>
+  </div>
+
+  <div class="submit-row">
+    <input type="submit" value="Confirm Reject" class="default">
+    <a href="." class="button cancel-link">Cancel</a>
+  </div>
+</form>
+{% endblock %}

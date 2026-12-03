@@ -1,0 +1,15 @@
+Generate {count} distinct SSC CGL vocabulary items matching this specification:
+- Track: {track}
+- Required `item_type`: {item_type}
+- Target `difficulty`: {difficulty} (on a 1-5 scale)
+- Focus subtopic: {subtopic}
+
+Avoid generating any headword already present in the exclusion list below.
+<TRUSTED_EXCLUSION_HEADWORDS>
+{existing_headwords}
+</TRUSTED_EXCLUSION_HEADWORDS>
+
+Follow the style and quality level of these vetted reference examples:
+<TRUSTED_FEW_SHOT_EXAMPLES>
+{few_shot_examples}
+</TRUSTED_FEW_SHOT_EXAMPLES>

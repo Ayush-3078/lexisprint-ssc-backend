@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "properties": {
+    "meaning_accuracy": { "type": "number", "minimum": 0, "maximum": 10 },
+    "synonym_antonym_precision": { "type": "number", "minimum": 0, "maximum": 10 },
+    "pos_consistency": { "type": "number", "minimum": 0, "maximum": 10 },
+    "example_naturalness": { "type": "number", "minimum": 0, "maximum": 10 },
+    "ssc_cgl_utility": { "type": "number", "minimum": 0, "maximum": 10 },
+    "overall_score": { "type": "number", "minimum": 0, "maximum": 10 },
+    "critical_flags": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 80 }
+    },
+    "suggested_fixes": {
+      "type": "array",
+      "items": { "type": "string", "maxLength": 240 }
+    },
+    "reasoning": { "type": "string", "minLength": 10, "maxLength": 1000 },
+    "pass_recommendation": { "type": "boolean" }
+  },
+  "required": [
+    "meaning_accuracy",
+    "synonym_antonym_precision",
+    "pos_consistency",
+    "example_naturalness",
+    "ssc_cgl_utility",
+    "overall_score",
+    "critical_flags",
+    "suggested_fixes",
+    "reasoning",
+    "pass_recommendation"
+  ],
+  "additionalProperties": false
+}

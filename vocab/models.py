@@ -23,6 +23,17 @@ class VocabItem(models.Model):
         CONFUSED = "confused", "Commonly Confused"
         SPELLING = "spelling", "Spelling"
 
+    class ContentSource(models.TextChoices):
+        CURATED = "curated", "Curated"
+        LLM_PROMOTED = "llm_promoted", "LLM Promoted"
+        USER_CUSTOM = "user_custom", "User Custom"
+
+    class AiExamRelevance(models.TextChoices):
+        UNASSESSED = "unassessed", "Unassessed"
+        HIGH = "high", "High"
+        MEDIUM = "medium", "Medium"
+        LOW = "low", "Low"
+
     item_type = models.CharField(max_length=20, choices=ItemType.choices)
     headword = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255, unique=True)
@@ -58,6 +69,18 @@ class VocabItem(models.Model):
     frequency_score = models.PositiveIntegerField(default=50)
     cluster_slug = models.SlugField(max_length=120, blank=True, default="")
     search_text = models.TextField(blank=True, default="")
+    content_source = models.CharField(
+        max_length=20,
+        choices=ContentSource.choices,
+        default=ContentSource.CURATED,
+        db_index=True,
+    )
+    ai_exam_relevance = models.CharField(
+        max_length=20,
+        choices=AiExamRelevance.choices,
+        default=AiExamRelevance.UNASSESSED,
+    )
+    ai_relevance_note = models.CharField(max_length=240, blank=True, default="")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

@@ -21,6 +21,9 @@ class TestExportVocabCommand:
         obdurate.simple_explanation = "Refusing to bend even when others ask nicely."
         obdurate.usage_note = "Commonly paired with officials or attitudes."
         obdurate.emoji = "🪨"
+        obdurate.content_source = VocabItem.ContentSource.LLM_PROMOTED
+        obdurate.ai_exam_relevance = VocabItem.AiExamRelevance.HIGH
+        obdurate.ai_relevance_note = "Commonly tested formal adjective."
         obdurate.example_sentences = [
             "The obdurate manager refused to budge.",
             "Obdurate resistance delayed the plan.",
@@ -59,6 +62,9 @@ class TestExportVocabCommand:
                     it.emoji,
                     it.difficulty,
                     it.frequency_score,
+                    it.content_source,
+                    it.ai_exam_relevance,
+                    it.ai_relevance_note,
                     [
                         (t.exam, t.year, t.tier, t.shift, t.asked_as)
                         for t in it.pyq_tags.all().order_by("year", "tier")

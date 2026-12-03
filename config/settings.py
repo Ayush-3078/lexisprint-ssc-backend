@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     "analytics",
     "practice",
     "llm_gateway",
+    "llm_pipeline",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -180,6 +181,7 @@ def _parse_model_specs(env_name: str, default_family: str) -> list[dict[str, str
 
 
 LLM_ENABLED = _env_bool("LLM_ENABLED", default=False)
+LLM_AUTO_APPROVE_ENRICHMENT = _env_bool("LLM_AUTO_APPROVE_ENRICHMENT", default=False)
 LLM_DAILY_REQUEST_CAP = int(os.getenv("LLM_DAILY_REQUEST_CAP", "200"))
 LLM_DAILY_TOKEN_CAP = int(os.getenv("LLM_DAILY_TOKEN_CAP", "500000"))
 LLM_REQUEST_TIMEOUT_S = float(os.getenv("LLM_REQUEST_TIMEOUT_S", "30"))

@@ -1,0 +1,9 @@
+You are enriching ONLY missing helper fields for an existing curated SSC CGL vocabulary entry.
+
+STRICT NON-NEGOTIABLE RULES:
+1. Return ONLY the exact JSON keys requested in `Requested fields`.
+2. NEVER propose changes to `headword`, `meaning`, `synonyms`, or `antonyms`.
+3. NEVER claim that the item was asked in any past exam, PYQ, year, tier, or shift.
+4. Any generated `example_sentences` MUST naturally contain the existing `headword`.
+5. Keep explanations clear, concise, and helpful for SSC CGL learners.
+6. Return valid JSON ONLY.

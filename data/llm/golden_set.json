@@ -1,0 +1,795 @@
+{
+  "version": "v1",
+  "source": "docs/audit_data/phase0_fix_log.json",
+  "cases": [
+    {
+      "id": "neg_163_feign",
+      "control_type": "negative",
+      "source_item_id": 163,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "antonym_mismatch",
+        "nonsense_antonym"
+      ],
+      "defect_summary": "Audit #163: 'mean' is not an antonym of Feign; set base-verb SSC synonyms pretend, fake, simulate.",
+      "payload": {
+        "headword": "Feign",
+        "item_type": "synonym",
+        "part_of_speech": "verb",
+        "meaning": "Pretend to be affected by a feeling, state, or injury.",
+        "simple_explanation": "",
+        "synonyms": [
+          "pretend"
+        ],
+        "antonyms": [
+          "reveal",
+          "disclose",
+          "manifest",
+          "mean"
+        ],
+        "example_sentence": "He tried to feign surprise even though he already knew the result.",
+        "example_sentences": [
+          "He tried to feign surprise even though he already knew the result."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_440_pensive",
+      "control_type": "negative",
+      "source_item_id": 440,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "antonym_mismatch",
+        "nonsense_antonym"
+      ],
+      "defect_summary": "Audit #440: 'ignorant' (and 'arrogant' if present) are not antonyms of Pensive; add true opposites.",
+      "payload": {
+        "headword": "Pensive",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Engaged in, involving, or reflecting deep or serious thought.",
+        "simple_explanation": "",
+        "synonyms": [
+          "thoughtful",
+          "reflective",
+          "contemplative",
+          "meditative"
+        ],
+        "antonyms": [
+          "ignorant"
+        ],
+        "example_sentence": "She sat in a pensive mood by the window after finishing the novel.",
+        "example_sentences": [
+          "She sat in a pensive mood by the window after finishing the novel."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_422_impel",
+      "control_type": "negative",
+      "source_item_id": 422,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "pos_mismatch"
+      ],
+      "defect_summary": "Audit #422: 'inert' is an adjective, not a verb opposite of Impel; add base-verb antonyms.",
+      "payload": {
+        "headword": "Impel",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "Drive, force, or urge someone to do something.",
+        "simple_explanation": "",
+        "synonyms": [
+          "urge",
+          "compel",
+          "drive",
+          "motivate"
+        ],
+        "antonyms": [
+          "repress",
+          "inert"
+        ],
+        "example_sentence": "Rising fuel prices impel commuters to switch to metro rail.",
+        "example_sentences": [
+          "Rising fuel prices impel commuters to switch to metro rail."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_347_denounce",
+      "control_type": "negative",
+      "source_item_id": 347,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "tense_mismatch"
+      ],
+      "defect_summary": "Audit #347: 'defended' is past-tense while Denounce and sibling antonyms are base verbs.",
+      "payload": {
+        "headword": "Denounce",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "Publicly declare something or someone to be wrong or evil.",
+        "simple_explanation": "",
+        "synonyms": [
+          "condemn",
+          "censure",
+          "criticize",
+          "reprove"
+        ],
+        "antonyms": [
+          "praise",
+          "compliment",
+          "defended",
+          "appreciate"
+        ],
+        "example_sentence": "Civil groups gathered to denounce the unsafe factory conditions.",
+        "example_sentences": [
+          "Civil groups gathered to denounce the unsafe factory conditions."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_190_concede",
+      "control_type": "negative",
+      "source_item_id": 190,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "sense_mismatch"
+      ],
+      "defect_summary": "Audit #190: 'permit' mixes senses and 'affirm' is imprecise for Concede; replace with SSC synonyms.",
+      "payload": {
+        "headword": "Concede",
+        "item_type": "synonym",
+        "part_of_speech": "verb",
+        "meaning": "Admit that something is true or valid after first denying or resisting it.",
+        "simple_explanation": "",
+        "synonyms": [
+          "permit",
+          "affirm"
+        ],
+        "antonyms": [
+          "deny",
+          "refuse",
+          "reject",
+          "contest"
+        ],
+        "example_sentence": "After seeing the test data, the manager had to concede his mistake.",
+        "example_sentences": [
+          "After seeing the test data, the manager had to concede his mistake."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_390_bless",
+      "control_type": "negative",
+      "source_item_id": 390,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "imprecise_synonym"
+      ],
+      "defect_summary": "Audit #390: 'praise' is only tangentially related to Bless; replace with 'hallow'.",
+      "payload": {
+        "headword": "Bless",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "To invoke divine care or express warm goodwill for someone.",
+        "simple_explanation": "",
+        "synonyms": [
+          "consecrate",
+          "favour",
+          "sanctify",
+          "praise"
+        ],
+        "antonyms": [
+          "curse"
+        ],
+        "example_sentence": "Grandparents always bless children before important journeys.",
+        "example_sentences": [
+          "Grandparents always bless children before important journeys."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "neg_147_retaliate",
+      "control_type": "negative",
+      "source_item_id": 147,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "sense_mismatch"
+      ],
+      "defect_summary": "Audit #147: remove overly broad 'react' and 'reciprocate'; set synonyms avenge, counterattack, repay.",
+      "payload": {
+        "headword": "Retaliate",
+        "item_type": "synonym",
+        "part_of_speech": "verb",
+        "meaning": "Make an attack or assault in return for a similar attack.",
+        "simple_explanation": "",
+        "synonyms": [
+          "avenge",
+          "react",
+          "reciprocate"
+        ],
+        "antonyms": [
+          "forgive",
+          "pardon",
+          "forbear",
+          "submit"
+        ],
+        "example_sentence": "The defenders chose to retaliate swiftly after the unprovoked strike.",
+        "example_sentences": [
+          "The defenders chose to retaliate swiftly after the unprovoked strike."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_363_altercation",
+      "control_type": "negative",
+      "source_item_id": 363,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "multi_word_term"
+      ],
+      "defect_summary": "Audit #363: replace multi-word phrase 'friendly discussion' with SSC single-word nouns 'concord', 'harmony'.",
+      "payload": {
+        "headword": "Altercation",
+        "item_type": "antonym",
+        "part_of_speech": "noun",
+        "meaning": "A noisy argument or disagreement, especially in public.",
+        "simple_explanation": "",
+        "synonyms": [
+          "quarrel",
+          "dispute",
+          "wrangle",
+          "brawl"
+        ],
+        "antonyms": [
+          "compromise",
+          "agreement",
+          "friendly discussion"
+        ],
+        "example_sentence": "Parking outside the market sparked a brief verbal altercation.",
+        "example_sentences": [
+          "Parking outside the market sparked a brief verbal altercation."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_430_linger",
+      "control_type": "negative",
+      "source_item_id": 430,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "multi_word_term",
+        "antonym_mismatch"
+      ],
+      "defect_summary": "Audit #430: remove 'quicken' and phrasal 'forge ahead'; ensure base-verb antonyms depart, hasten, leave.",
+      "payload": {
+        "headword": "Linger",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "Stay in a place longer than necessary due to reluctance to leave.",
+        "simple_explanation": "",
+        "synonyms": [
+          "tarry",
+          "dawdle",
+          "remain",
+          "persist"
+        ],
+        "antonyms": [
+          "quicken",
+          "leave",
+          "forge ahead"
+        ],
+        "example_sentence": "Guests continued to linger over coffee well after dinner.",
+        "example_sentences": [
+          "Guests continued to linger over coffee well after dinner."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "neg_171_lurid",
+      "control_type": "negative",
+      "source_item_id": 171,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "sense_mismatch"
+      ],
+      "defect_summary": "Audit #171: remove awkward/sense-shifted 'over-bright' and 'violent'; add sensational, ghastly, garish.",
+      "payload": {
+        "headword": "Lurid",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Unpleasantly vivid; ghastly; sensational; terrible or distorted.",
+        "simple_explanation": "",
+        "synonyms": [
+          "over-bright",
+          "shocking",
+          "violent"
+        ],
+        "antonyms": [
+          "muted",
+          "subtle",
+          "pale",
+          "tasteful"
+        ],
+        "example_sentence": "Tabloids printed lurid headlines to grab commuters' attention.",
+        "example_sentences": [
+          "Tabloids printed lurid headlines to grab commuters' attention."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "neg_439_outgoing",
+      "control_type": "negative",
+      "source_item_id": 439,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "mixed_word_sense"
+      ],
+      "defect_summary": "Audit #439: keep only the personality sense (remove travel/direction terms departing/incoming that broke odd_one_out).",
+      "payload": {
+        "headword": "Outgoing",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Friendly and socially confident; leaving a post or place.",
+        "simple_explanation": "",
+        "synonyms": [
+          "extroverted",
+          "sociable",
+          "gregarious",
+          "departing"
+        ],
+        "antonyms": [
+          "introverted",
+          "incoming",
+          "withdrawn"
+        ],
+        "example_sentence": "Her outgoing nature made newcomers feel welcome within minutes.",
+        "example_sentences": [
+          "Her outgoing nature made newcomers feel welcome within minutes."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "neg_197_deteriorate",
+      "control_type": "negative",
+      "source_item_id": 197,
+      "expected_pass": false,
+      "expected_critical_flags": [
+        "pos_mismatch"
+      ],
+      "defect_summary": "Audit #197: remove noun 'retrogression' and adjective 'dilapidated'; set base-verb synonyms worsen, decline, degenerate and antonyms improve, recover, ameliorate, thrive, flourish.",
+      "payload": {
+        "headword": "Deteriorate",
+        "item_type": "synonym",
+        "part_of_speech": "verb",
+        "meaning": "Become progressively worse.",
+        "simple_explanation": "",
+        "synonyms": [
+          "worsen",
+          "dilapidated",
+          "retrogression"
+        ],
+        "antonyms": [
+          "improve",
+          "recover",
+          "ameliorate",
+          "thrive"
+        ],
+        "example_sentence": "Without regular maintenance, the road surface began to deteriorate.",
+        "example_sentences": [
+          "Without regular maintenance, the road surface began to deteriorate."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_21_obdurate",
+      "control_type": "positive",
+      "source_item_id": 21,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Obdurate",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Stubbornly refusing to change one's opinion or course of action.",
+        "simple_explanation": "",
+        "synonyms": [
+          "adamant",
+          "inflexible",
+          "intransigent",
+          "unyielding"
+        ],
+        "antonyms": [
+          "amenable",
+          "compliant",
+          "tractable",
+          "yielding"
+        ],
+        "example_sentence": "The obdurate committee refused to reconsider its decision.",
+        "example_sentences": [
+          "The obdurate committee refused to reconsider its decision."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_22_loquacious",
+      "control_type": "positive",
+      "source_item_id": 22,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Loquacious",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Tending to talk a great deal; very talkative.",
+        "simple_explanation": "",
+        "synonyms": [
+          "garrulous",
+          "voluble",
+          "verbose",
+          "chatty"
+        ],
+        "antonyms": [
+          "taciturn",
+          "reticent",
+          "laconic",
+          "reserved"
+        ],
+        "example_sentence": "Our loquacious neighbor kept us talking at the gate for an hour.",
+        "example_sentences": [
+          "Our loquacious neighbor kept us talking at the gate for an hour."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_23_parsimonious",
+      "control_type": "positive",
+      "source_item_id": 23,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Parsimonious",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Extremely unwilling to spend money or use resources.",
+        "simple_explanation": "",
+        "synonyms": [
+          "miserly",
+          "stingy",
+          "frugal",
+          "penurious"
+        ],
+        "antonyms": [
+          "generous",
+          "munificent",
+          "extravagant",
+          "lavish"
+        ],
+        "example_sentence": "The parsimonious landlord refused to repair the leaking roof.",
+        "example_sentences": [
+          "The parsimonious landlord refused to repair the leaking roof."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_25_candid",
+      "control_type": "positive",
+      "source_item_id": 25,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Candid",
+        "item_type": "synonym",
+        "part_of_speech": "adjective",
+        "meaning": "Truthful and straightforward; frank in expression.",
+        "simple_explanation": "",
+        "synonyms": [
+          "frank",
+          "outspoken",
+          "forthright",
+          "blunt"
+        ],
+        "antonyms": [
+          "evasive",
+          "deceitful",
+          "guarded",
+          "secretive"
+        ],
+        "example_sentence": "He gave a candid assessment of the team's performance.",
+        "example_sentences": [
+          "He gave a candid assessment of the team's performance."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "pos_26_ephemeral",
+      "control_type": "positive",
+      "source_item_id": 26,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Ephemeral",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Lasting for a very short time.",
+        "simple_explanation": "",
+        "synonyms": [
+          "transient",
+          "fleeting",
+          "evanescent",
+          "momentary"
+        ],
+        "antonyms": [
+          "perpetual",
+          "permanent",
+          "enduring",
+          "lasting"
+        ],
+        "example_sentence": "Morning dew on the grass is ephemeral under the summer sun.",
+        "example_sentences": [
+          "Morning dew on the grass is ephemeral under the summer sun."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_27_mitigate",
+      "control_type": "positive",
+      "source_item_id": 27,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Mitigate",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "To make something less severe, harmful, or painful.",
+        "simple_explanation": "",
+        "synonyms": [
+          "alleviate",
+          "assuage",
+          "lessen",
+          "appease"
+        ],
+        "antonyms": [
+          "aggravate",
+          "intensify",
+          "exacerbate",
+          "worsen"
+        ],
+        "example_sentence": "Planting trees helps mitigate urban heat.",
+        "example_sentences": [
+          "Planting trees helps mitigate urban heat."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_28_benevolent",
+      "control_type": "positive",
+      "source_item_id": 28,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Benevolent",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Well-meaning, kind, and generous toward others.",
+        "simple_explanation": "",
+        "synonyms": [
+          "kind",
+          "charitable",
+          "altruistic",
+          "humane"
+        ],
+        "antonyms": [
+          "malevolent",
+          "malicious",
+          "cruel",
+          "spiteful"
+        ],
+        "example_sentence": "A benevolent donor funded scholarships for rural students.",
+        "example_sentences": [
+          "A benevolent donor funded scholarships for rural students."
+        ],
+        "usage_note": "",
+        "difficulty": 1
+      }
+    },
+    {
+      "id": "pos_29_audacious",
+      "control_type": "positive",
+      "source_item_id": 29,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Audacious",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Showing a willingness to take surprisingly bold risks.",
+        "simple_explanation": "",
+        "synonyms": [
+          "daring",
+          "bold",
+          "intrepid",
+          "fearless"
+        ],
+        "antonyms": [
+          "timid",
+          "cowardly",
+          "cautious",
+          "meek"
+        ],
+        "example_sentence": "The climbers attempted an audacious winter ascent.",
+        "example_sentences": [
+          "The climbers attempted an audacious winter ascent."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_30_obscure",
+      "control_type": "positive",
+      "source_item_id": 30,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Obscure",
+        "item_type": "antonym",
+        "part_of_speech": "adjective",
+        "meaning": "Not clearly expressed, known, or easily understood.",
+        "simple_explanation": "",
+        "synonyms": [
+          "ambiguous",
+          "vague",
+          "cryptic",
+          "arcane"
+        ],
+        "antonyms": [
+          "clear",
+          "explicit",
+          "lucid",
+          "prominent"
+        ],
+        "example_sentence": "The instructions were written in obscure legal jargon.",
+        "example_sentences": [
+          "The instructions were written in obscure legal jargon."
+        ],
+        "usage_note": "",
+        "difficulty": 2
+      }
+    },
+    {
+      "id": "pos_163_feign",
+      "control_type": "positive",
+      "source_item_id": 163,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Feign",
+        "item_type": "synonym",
+        "part_of_speech": "verb",
+        "meaning": "Pretend to be affected by a feeling, state, or injury.",
+        "simple_explanation": "",
+        "synonyms": [
+          "pretend",
+          "fake",
+          "simulate"
+        ],
+        "antonyms": [
+          "reveal",
+          "disclose",
+          "manifest"
+        ],
+        "example_sentence": "He tried to feign surprise even though he already knew the result.",
+        "example_sentences": [
+          "He tried to feign surprise even though he already knew the result."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_422_impel",
+      "control_type": "positive",
+      "source_item_id": 422,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Impel",
+        "item_type": "antonym",
+        "part_of_speech": "verb",
+        "meaning": "Drive, force, or urge someone to do something.",
+        "simple_explanation": "",
+        "synonyms": [
+          "urge",
+          "compel",
+          "drive",
+          "motivate"
+        ],
+        "antonyms": [
+          "repress",
+          "deter",
+          "restrain",
+          "discourage"
+        ],
+        "example_sentence": "Rising fuel prices impel commuters to switch to metro rail.",
+        "example_sentences": [
+          "Rising fuel prices impel commuters to switch to metro rail."
+        ],
+        "usage_note": "",
+        "difficulty": 3
+      }
+    },
+    {
+      "id": "pos_479_blessing_in_disguise",
+      "control_type": "positive",
+      "source_item_id": 479,
+      "expected_pass": true,
+      "expected_critical_flags": [],
+      "defect_summary": "",
+      "payload": {
+        "headword": "Blessing in disguise",
+        "item_type": "idiom",
+        "part_of_speech": "",
+        "meaning": "A misfortune or setback that unexpectedly brings good results later.",
+        "simple_explanation": "Something that looks unlucky at first, but turns out to help you later.",
+        "synonyms": [],
+        "antonyms": [],
+        "example_sentence": "Missing that bus was a blessing in disguise because I met an old friend at the café.",
+        "example_sentences": [
+          "Missing that bus was a blessing in disguise because I met an old friend at the café.",
+          "Losing the small contract was a blessing in disguise because it pushed them to build a much stronger product."
+        ],
+        "usage_note": "Always carries a positive hindsight twist.",
+        "difficulty": 1
+      }
+    }
+  ]
+}
