@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 
 from study.models import UserItemProgress
 from study.serializers import PyqTagSerializer
-from vocab.models import ItemPyqTag, VocabItem, WordList
+from vocab.models import ItemPyqTag, VocabItem, WordList, learner_visible_vocab_q
 from vocab.serializers import (
     VocabItemCreateSerializer,
     WordListCreateSerializer,
@@ -121,7 +121,7 @@ class VocabItemListView(APIView):
         )
 
         qs = (
-            VocabItem.objects.filter(is_active=True)
+            VocabItem.objects.filter(learner_visible_vocab_q(), is_active=True)
             .prefetch_related("pyq_tags", user_progress_prefetch)
         )
 
@@ -204,7 +204,11 @@ class VocabItemListView(APIView):
                     rank_tier=Case(
                         When(headword__iexact=q, then=Value(0)),
                         When(headword__istartswith=q, then=Value(1)),
-                        default=Value(2),
+                        When(
+                            Q(synonyms__contains=[q_low]) | Q(antonyms__contains=[q_low]),
+                            then=Value(2),
+                        ),
+                        default=Value(3),
                         output_field=IntegerField(),
                     ),
                 )

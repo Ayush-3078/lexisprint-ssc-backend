@@ -239,6 +239,33 @@ class TestLibraryAndLeechRehab:
         assert client.get("/api/vocab/items/?q=lucd").status_code == 200
         assert typo.id in {r["id"] for r in resp.json()["results"]}
 
+        # Exact synonym/antonym array match ranks before incidental meaning substring match
+        incidental = VocabItem.objects.create(
+            item_type="ows",
+            headword="Sanguine",
+            slug="sanguine-ows",
+            meaning="Optimistic even when things are tranquil or dark.",
+            synonyms=["cheerful"],
+            antonyms=["gloomy"],
+            example_sentence="Sanguine view.",
+            difficulty=3,
+        )
+        syn_hit = VocabItem.objects.create(
+            item_type="synonym",
+            headword="Placate",
+            slug="placate-syn",
+            meaning="Make someone less angry or hostile.",
+            synonyms=["tranquil", "pacify"],
+            antonyms=["provoke"],
+            example_sentence="Placate the crowd.",
+            difficulty=2,
+        )
+        with django_assert_max_num_queries(8):
+            syn_rank = client.get("/api/vocab/items/?q=tranquil")
+        assert syn_rank.status_code == 200
+        syn_headwords = [r["headword"] for r in syn_rank.json()["results"]]
+        assert syn_headwords.index(syn_hit.headword) < syn_headwords.index(incidental.headword)
+
     def test_create_vocab_item_validation_and_searchability(self):
         user = User.objects.create_user(email="creator@example.com", password="StrongSSC!Password9")
         client = APIClient()
